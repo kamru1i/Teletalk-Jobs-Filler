@@ -8,40 +8,39 @@
 </head>
 <body>
   <div class="popup-shell">
-    <!-- Header -->
     <header class="popup-header">
       <div class="brand">
-        <img src="icons/icon48.png" alt="Teletalk Jobs Filler Logo" class="brand-logo">
+        <img src="icons/icon48.png" alt="Teletalk Jobs Filler" class="brand-logo">
         <div class="brand-text">
           <h1>Teletalk Jobs Filler</h1>
-          <p class="subtitle">BD Govt. Job Autofill Assistant</p>
+          <p class="subtitle">Govt. Job Form Autofill</p>
         </div>
       </div>
-      <span id="siteBadge" class="site-badge badge-neutral" title="Current tab status">Checking...</span>
+      <span id="siteBadge" class="site-badge badge-neutral" title="Current tab status">Checking</span>
     </header>
 
-    <!-- Profile Switcher Card -->
     <section class="card profile-card">
       <div class="card-row">
-        <label for="profileSwitcher" class="field-label">Active Applicant Profile</label>
-        <span id="fieldCountBadge" class="count-pill">0 fields</span>
+        <label for="profileSwitcher" class="field-label">Active Profile</label>
+        <div class="card-pills">
+          <span id="profileTypeBadge" class="type-pill type-standard">Normal</span>
+          <span id="fieldCountBadge" class="count-pill">0 fields</span>
+        </div>
       </div>
       <div class="select-wrap">
         <select id="profileSwitcher" class="profile-select" aria-label="Select Applicant Profile"></select>
       </div>
       <div id="profileSummary" class="profile-summary">
-        <span class="summary-muted">Loading profile...</span>
+        <span class="summary-muted">Loading...</span>
       </div>
     </section>
 
-    <!-- Status Banner -->
     <div id="statusBanner" class="status-banner hidden" role="status" aria-live="polite"></div>
 
-    <!-- Inline Security / Confirmation / Password Prompt -->
     <div id="actionPrompt" class="action-prompt hidden" role="dialog" aria-labelledby="promptTitle">
       <div id="promptTitle" class="prompt-title"></div>
       <p id="promptDesc" class="prompt-desc"></p>
-      <input type="password" id="promptInput" class="prompt-input hidden" autocomplete="off" placeholder="Optional password...">
+      <input type="password" id="promptInput" class="prompt-input hidden" autocomplete="off" placeholder="Password">
       <div class="prompt-actions">
         <button type="button" id="btnPromptPrimary" class="btn btn-small btn-primary">Confirm</button>
         <button type="button" id="btnPromptSecondary" class="btn btn-small btn-secondary hidden">Option</button>
@@ -49,47 +48,63 @@
       </div>
     </div>
 
-    <!-- Primary Actions -->
     <section class="actions-stack">
       <button type="button" id="btnAutofill" class="btn btn-primary">
-        <span class="btn-icon">⚡</span>
-        <span>Auto Fill Current Form</span>
+        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+        </svg>
+        <span class="btn-label">Fill Current Form</span>
       </button>
 
       <button type="button" id="btnOpenOptions" class="btn btn-secondary">
-        <span class="btn-icon">⚙️</span>
-        <span>Edit / Manage Saved Data</span>
+        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+        </svg>
+        <span class="btn-label">Manage Profiles</span>
       </button>
     </section>
 
-    <!-- Backup & Restore Row -->
     <section class="backup-section">
       <div class="backup-grid">
-        <button type="button" id="btnExport" class="btn btn-outline" title="Download all profiles as a JSON backup file">
-          <span>📤 Export Backup (JSON)</span>
+        <button type="button" id="btnExport" class="btn btn-outline" title="Export all profiles as JSON">
+          <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Export Backup</span>
         </button>
-        <button type="button" id="btnImport" class="btn btn-outline" title="Restore profiles from a JSON backup file">
-          <span>📥 Import Backup</span>
+        <button type="button" id="btnImport" class="btn btn-outline" title="Restore profiles from a JSON backup">
+          <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>Import Backup</span>
         </button>
       </div>
 
-      <!-- Safe Popup Import Drawer (Avoids Chrome closing popup on native file picker) -->
       <div id="importDrawer" class="import-drawer hidden">
-        <div id="dropZone" class="drop-zone" tabindex="0">
-          <p class="drop-title">Drop your <code>.json</code> backup file here</p>
-          <p class="drop-sub">or choose a file safely in the full dashboard</p>
+        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Drop a JSON backup file here or press Enter to browse files">
+          <p class="drop-title">Drop a <code>.json</code> backup file here</p>
+          <p class="drop-sub">or open the dashboard to browse files</p>
         </div>
         <div class="import-drawer-actions">
-          <button type="button" id="btnBrowseInTab" class="btn btn-small btn-primary">📂 Choose .json File</button>
+          <button type="button" id="btnBrowseInTab" class="btn btn-small btn-primary">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>Browse .json File</span>
+          </button>
           <button type="button" id="btnCloseImport" class="btn btn-small btn-ghost">Cancel</button>
         </div>
       </div>
     </section>
 
-    <!-- Footer Hint -->
     <footer class="popup-footer">
-      <span>100% local &amp; private • Stored on your device</span>
-      <span class="version-tag">v1.2.0</span>
+      <span>Stored locally in browser</span>
+      <span class="version-tag">v1.3.1</span>
     </footer>
   </div>
 

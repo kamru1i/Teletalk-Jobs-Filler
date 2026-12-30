@@ -3,44 +3,88 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Teletalk Jobs Filler — Applicant Profile Dashboard</title>
+  <title>Teletalk Jobs Filler - Profile Dashboard</title>
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <!-- Sticky Teletalk-Themed Header & Navbar -->
   <header class="topbar">
     <div class="tt-banner">
       <div class="topbar-inner">
         <div class="brand">
           <img src="icons/icon48.png" alt="Teletalk Jobs Filler" class="brand-logo">
           <div>
-            <p class="portal-overline">Government Job Application Profile Manager • 100% Local Storage</p>
+            <p class="portal-overline">Applicant Profile Dashboard</p>
             <h1>Teletalk Jobs Filler</h1>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <span id="unsavedBadge" class="unsaved-badge hidden">● Unsaved changes</span>
-          <button type="button" id="btnExport" class="btn btn-banner-outline">📤 Export Backup (JSON)</button>
-          <button type="button" id="btnImport" class="btn btn-banner-outline">📥 Import Backup</button>
+          <span id="unsavedBadge" class="unsaved-badge hidden">Unsaved</span>
+          <button type="button" id="btnExport" class="btn btn-banner-outline">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Export</span>
+          </button>
+          <button type="button" id="btnImport" class="btn btn-banner-outline">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Import</span>
+          </button>
           <input type="file" id="fileImport" accept=".json,application/json" hidden>
-          <button type="button" id="btnSaveProfile" class="btn btn-banner-save">💾 Save Profile</button>
+          <button type="button" id="btnSaveProfile" class="btn btn-banner-save">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            <span>Save Profile</span>
+          </button>
         </div>
       </div>
     </div>
 
-    <!-- Dark-Green Teletalk Navigation & Profile Bar -->
     <div class="tt-navbar">
       <div class="tt-navbar-inner">
         <div class="profile-controls">
           <label for="profileSelect" class="bar-label">Profile:</label>
           <select id="profileSelect" class="profile-select" aria-label="Select Profile to Edit"></select>
+          <span id="profileTypeBadge" class="type-pill type-standard">Normal</span>
           <span id="profileStats" class="stats-pill">0 fields saved</span>
           <div class="profile-btn-group">
-            <button type="button" id="btnNewProfile" class="btn btn-nav-sm">+ New</button>
-            <button type="button" id="btnRenameProfile" class="btn btn-nav-sm">✏️ Rename</button>
-            <button type="button" id="btnDuplicateProfile" class="btn btn-nav-sm">📋 Copy</button>
-            <button type="button" id="btnDeleteProfile" class="btn btn-nav-danger">🗑️ Delete</button>
+            <button type="button" id="btnNewProfile" class="btn btn-nav-sm">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>New</span>
+            </button>
+            <button type="button" id="btnRenameProfile" class="btn btn-nav-sm">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+              </svg>
+              <span>Rename</span>
+            </button>
+            <button type="button" id="btnDuplicateProfile" class="btn btn-nav-sm">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Duplicate</span>
+            </button>
+            <button type="button" id="btnDeleteProfile" class="btn btn-nav-danger">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              </svg>
+              <span>Delete</span>
+            </button>
           </div>
         </div>
 
@@ -49,18 +93,36 @@
           <button type="button" class="tab-btn" data-tab="basic">Basic Information</button>
           <button type="button" class="tab-btn" data-tab="address">Address</button>
           <button type="button" class="tab-btn" data-tab="education">Education</button>
-          <button type="button" class="tab-btn" data-tab="experience">Job &amp; Other Experiences</button>
+          <button type="button" class="tab-btn standard-only" data-tab="experience">Job &amp; Other Experiences</button>
+          <button type="button" class="tab-btn bpsc-only" data-tab="bpsc-extra">Bangla &amp; Exam Centre</button>
         </nav>
       </div>
     </div>
   </header>
 
-  <!-- Inline Profile Name Prompt Modal -->
   <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-card">
       <h2 id="modalTitle">Create New Profile</h2>
-      <p id="modalDesc" class="modal-desc">Enter a profile name (for example: "My Profile", "Friend 1", or "Brother").</p>
-      <input type="text" id="modalInput" class="form-control" maxlength="40" placeholder="Profile name...">
+      <p id="modalDesc" class="modal-desc">Enter a profile name.</p>
+      <div id="modalTypePicker" class="type-picker hidden" role="radiogroup" aria-label="Profile Form Type">
+        <label class="type-option active" data-type="standard">
+          <input type="radio" name="modalProfileType" value="standard" checked>
+          <span class="type-option-head">
+            <span class="type-option-title">Normal</span>
+            <span class="type-option-tag">Standard Teletalk</span>
+          </span>
+          <span class="type-option-sub">Alljobs / Ministry forms (Grade 11-20 &amp; general portals)</span>
+        </label>
+        <label class="type-option" data-type="bpsc">
+          <input type="radio" name="modalProfileType" value="bpsc">
+          <span class="type-option-head">
+            <span class="type-option-title">BPSC</span>
+            <span class="type-option-tag">Form-5A</span>
+          </span>
+          <span class="type-option-sub">Bangladesh Public Service Commission Non-Cadre form</span>
+        </label>
+      </div>
+      <input type="text" id="modalInput" class="form-control" maxlength="40" placeholder="Profile name">
       <div class="modal-actions">
         <button type="button" id="btnModalCancel" class="btn btn-secondary">Cancel</button>
         <button type="button" id="btnModalSecondary" class="btn btn-secondary hidden">Option</button>
@@ -69,69 +131,70 @@
     </div>
   </div>
 
-  <!-- Main Teletalk Form Container -->
   <main class="tt-page-container">
-    <!-- Import Prompt Banner (shown when opened via Popup Import button) -->
     <div id="importBanner" class="import-banner hidden">
       <div>
-        <strong>📥 Restore Profiles from Backup</strong>
-        <p>Select your exported <code>.json</code> backup file to restore profiles onto this device.</p>
+        <strong>Restore Profiles from Backup</strong>
+        <p>Select an exported <code>.json</code> backup file to import profiles.</p>
       </div>
       <div class="import-banner-btns">
-        <button type="button" id="btnBannerChooseFile" class="btn btn-primary">📂 Select .json File</button>
+        <button type="button" id="btnBannerChooseFile" class="btn btn-primary">
+          <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span>Choose .json File</span>
+        </button>
         <button type="button" id="btnBannerDismiss" class="btn btn-secondary">Dismiss</button>
       </div>
     </div>
 
-    <!-- Status Toast -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <form id="profileForm" class="tt-form-sheet" novalidate>
+    <form id="profileForm" class="tt-form-sheet" data-profile-type="standard" novalidate>
       <fieldset class="tt-outer-fieldset">
-        <legend class="tt-outer-legend">Application Form</legend>
+        <legend id="formSheetLegend" class="tt-outer-legend">Application Form</legend>
 
-        <!-- SECTION 1: BASIC INFORMATION -->
         <section class="section-panel" data-section="basic">
           <fieldset class="tt-fieldset">
             <legend class="tt-legend">Basic Information</legend>
 
-            <div class="tt-basic-rows">
-              <div class="tt-form-row">
+            <div class="tt-basic-rows" id="basicRows">
+              <div class="tt-form-row" id="rowName">
                 <label for="name" class="tt-label">Applicant's Name</label>
                 <div class="tt-control-col">
                   <input type="text" id="name" class="form-control uppercase-input" maxlength="50" placeholder="e.g. MD. RAHIM UDDIN">
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowNameBn">
                 <label for="name_bn" class="tt-label bn-font">আবেদনকারীর নাম (বাংলায়)</label>
                 <div class="tt-control-col">
                   <input type="text" id="name_bn" class="form-control" maxlength="50" placeholder="আবেদনকারীর নাম (বাংলায়)">
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowFather">
                 <label for="father" class="tt-label">Father's Name</label>
                 <div class="tt-control-col">
                   <input type="text" id="father" class="form-control uppercase-input" maxlength="50" placeholder="e.g. MD. KARIM UDDIN">
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowFatherBn">
                 <label for="father_bn" class="tt-label bn-font">পিতার নাম (বাংলায়)</label>
                 <div class="tt-control-col">
                   <input type="text" id="father_bn" class="form-control" maxlength="50" placeholder="পিতার নাম (বাংলায়)">
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowMother">
                 <label for="mother" class="tt-label">Mother's Name</label>
                 <div class="tt-control-col">
                   <input type="text" id="mother" class="form-control uppercase-input" maxlength="50" placeholder="e.g. MST. SALMA BEGUM">
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowMotherBn">
                 <label for="mother_bn" class="tt-label bn-font">মাতার নাম (বাংলায়)</label>
                 <div class="tt-control-col">
                   <input type="text" id="mother_bn" class="form-control" maxlength="50" placeholder="মাতার নাম (বাংলায়)">
@@ -142,7 +205,7 @@
                 <label for="dob" class="tt-label">Date of Birth</label>
                 <div class="tt-control-col">
                   <input type="date" id="dob" class="form-control">
-                  <span id="dobPreview" class="field-hint">Auto-converts to MM/DD/YYYY, YYYY-MM-DD, or Day/Month/Year dropdowns.</span>
+                  <span id="dobPreview" class="field-hint">Format: MM/DD/YYYY, YYYY-MM-DD, or Day/Month/Year.</span>
                 </div>
               </div>
 
@@ -155,7 +218,7 @@
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row standard-only">
                 <label for="religion" class="tt-label">Religion</label>
                 <div class="tt-control-col">
                   <select id="religion" class="form-control"></select>
@@ -166,6 +229,27 @@
                 <label for="gender" class="tt-label">Gender</label>
                 <div class="tt-control-col">
                   <select id="gender" class="form-control"></select>
+                </div>
+              </div>
+
+              <div class="tt-form-row bpsc-only">
+                <label for="ff_status" class="tt-label">Freedom Fighter Status</label>
+                <div class="tt-control-col">
+                  <select id="ff_status" class="form-control"></select>
+                </div>
+              </div>
+
+              <div class="tt-form-row bpsc-only">
+                <label for="ethnic_minority" class="tt-label">Ethnic Minority</label>
+                <div class="tt-control-col">
+                  <select id="ethnic_minority" class="form-control tt-short-select"></select>
+                </div>
+              </div>
+
+              <div class="tt-form-row bpsc-only">
+                <label for="physically_handicapped" class="tt-label">Physically Handicapped</label>
+                <div class="tt-control-col">
+                  <select id="physically_handicapped" class="form-control tt-short-select"></select>
                 </div>
               </div>
 
@@ -182,7 +266,7 @@
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row standard-only">
                 <label for="breg_has" class="tt-label">Birth Registration</label>
                 <div class="tt-control-col">
                   <div class="tt-inline-split">
@@ -195,7 +279,7 @@
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row standard-only">
                 <label for="passport_has" class="tt-label">Passport ID</label>
                 <div class="tt-control-col">
                   <div class="tt-inline-split">
@@ -208,7 +292,7 @@
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowMarital">
                 <label for="marital_status" class="tt-label">Marital Status</label>
                 <div class="tt-control-col">
                   <div class="tt-inline-split">
@@ -221,29 +305,29 @@
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowMobile">
                 <label for="mobile" class="tt-label">Mobile Number</label>
                 <div class="tt-control-col">
                   <input type="tel" id="mobile" class="form-control" maxlength="11" placeholder="01XXXXXXXXX">
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row" id="rowConfirmMobile">
                 <label for="confirm_mobile" class="tt-label">Confirm Mobile Number</label>
                 <div class="tt-control-col">
                   <input type="tel" id="confirm_mobile" class="form-control" maxlength="11" placeholder="01XXXXXXXXX">
-                  <span id="mobileHint" class="field-hint">Must match Mobile Number (Teletalk disables copy-paste, we autofill both!).</span>
+                  <span id="mobileHint" class="field-hint">Must match Mobile Number.</span>
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row standard-only">
                 <label for="email" class="tt-label">Email</label>
                 <div class="tt-control-col">
                   <input type="email" id="email" class="form-control" maxlength="50" placeholder="example@gmail.com">
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row standard-only">
                 <label for="quota" class="tt-label">Quota</label>
                 <div class="tt-control-col">
                   <div class="tt-inline-split">
@@ -256,7 +340,7 @@
                 </div>
               </div>
 
-              <div class="tt-form-row">
+              <div class="tt-form-row standard-only">
                 <label for="dep_status" class="tt-label">Departmental Status</label>
                 <div class="tt-control-col">
                   <select id="dep_status" class="form-control"></select>
@@ -300,6 +384,9 @@
                     <label for="present_upazila" class="tt-label">Upazila/P.S.</label>
                     <div class="tt-control-col">
                       <select id="present_upazila" class="form-control"></select>
+                      <div class="hidden tt-sub-other bpsc-only" id="wrap_present_upazila_other">
+                        <input type="text" id="present_upazila_other" class="form-control" maxlength="60" placeholder="Specify other P.S./Upazila">
+                      </div>
                     </div>
                   </div>
 
@@ -356,6 +443,9 @@
                     <label for="permanent_upazila" class="tt-label">Upazila/P.S.</label>
                     <div class="tt-control-col">
                       <select id="permanent_upazila" class="form-control"></select>
+                      <div class="hidden tt-sub-other bpsc-only" id="wrap_permanent_upazila_other">
+                        <input type="text" id="permanent_upazila_other" class="form-control" maxlength="60" placeholder="Specify other P.S./Upazila">
+                      </div>
                     </div>
                   </div>
 
@@ -376,10 +466,18 @@
               </fieldset>
             </div>
           </div>
+
+          <div class="tt-fieldset-wrap bpsc-only bpsc-mobile-wrap">
+            <fieldset class="tt-fieldset">
+              <legend class="tt-legend">Contact Mobile</legend>
+              <div class="tt-basic-rows" id="bpscMobileRows"></div>
+            </fieldset>
+          </div>
         </section>
 
         <!-- SECTION 3: EDUCATIONAL QUALIFICATIONS -->
         <section class="section-panel edu-stack" data-section="education">
+          <div class="edu-ssc-hsc-grid">
           <!-- SSC / Equivalent -->
           <div class="tt-fieldset-wrap">
             <fieldset class="tt-fieldset">
@@ -525,10 +623,11 @@
               </div>
             </fieldset>
           </div>
+          </div>
 
           <!-- Graduation / Equivalent -->
           <div class="tt-fieldset-wrap">
-            <label class="tt-top-check" for="gra_applicable">
+            <label class="tt-top-check standard-only" for="gra_applicable">
               <input type="checkbox" id="gra_applicable">
               <span>If Applicable</span>
             </label>
@@ -542,6 +641,9 @@
                     <label for="gra_exam" class="tt-label">Examination</label>
                     <div class="tt-control-col">
                       <select id="gra_exam" class="form-control"></select>
+                      <div class="hidden tt-sub-other bpsc-only" id="wrap_gra_exam_other">
+                        <input type="text" id="gra_exam_other" class="form-control" maxlength="100" placeholder="Specify other examination">
+                      </div>
                     </div>
                   </div>
 
@@ -613,6 +715,9 @@
                     <label for="mas_exam" class="tt-label">Examination</label>
                     <div class="tt-control-col">
                       <select id="mas_exam" class="form-control"></select>
+                      <div class="hidden tt-sub-other bpsc-only" id="wrap_mas_exam_other">
+                        <input type="text" id="mas_exam_other" class="form-control" maxlength="100" placeholder="Specify other examination">
+                      </div>
                     </div>
                   </div>
 
@@ -669,8 +774,8 @@
           </div>
         </section>
 
-        <!-- SECTION 4: JOB EXPERIENCES & OTHER QUALIFICATIONS -->
-        <section class="section-panel edu-stack" data-section="experience">
+        <!-- SECTION 4: JOB EXPERIENCES & OTHER QUALIFICATIONS (Normal) -->
+        <section class="section-panel edu-stack standard-only" data-section="experience">
           <!-- Job Experiences -->
           <div class="tt-exp-outer">
             <div class="tt-fieldset-wrap">
@@ -707,10 +812,40 @@
           </div>
         </section>
 
-        <!-- Bottom Save Bar -->
+        <!-- SECTION 5: BANGLA INFORMATION & EXAM CENTRE (BPSC Form-5A) -->
+        <section class="section-panel edu-stack bpsc-only" data-section="bpsc-extra">
+          <div class="tt-fieldset-wrap">
+            <fieldset class="tt-fieldset">
+              <legend class="tt-legend">Additional Information in Bangla</legend>
+              <div class="tt-basic-rows" id="bpscBanglaRows">
+                <div class="tt-form-row" id="rowBnAddress">
+                  <label for="bn_address" class="tt-label bn-font">যোগাযোগের ঠিকানা</label>
+                  <div class="tt-control-col">
+                    <textarea id="bn_address" class="form-control" rows="2" maxlength="200" placeholder="বাংলায় যোগাযোগের ঠিকানা লিখুন"></textarea>
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="tt-fieldset-wrap">
+            <fieldset class="tt-fieldset">
+              <legend class="tt-legend">Exam Centre</legend>
+              <div class="tt-basic-rows">
+                <div class="tt-form-row">
+                  <label for="exam_centre" class="tt-label">Exam Centre</label>
+                  <div class="tt-control-col">
+                    <select id="exam_centre" class="form-control"></select>
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+          </div>
+        </section>
+
         <div class="bottom-save-bar">
           <button type="submit" id="btnBottomSave" class="btn tt-submit-btn">Save Profile</button>
-          <span class="tip-text">💡 Tip: Press <kbd>Ctrl</kbd> + <kbd>S</kbd> anytime to save your profile locally.</span>
+          <span class="tip-text">Shortcut: <kbd>Ctrl</kbd> + <kbd>S</kbd> to save</span>
         </div>
       </fieldset>
     </form>

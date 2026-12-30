@@ -1034,6 +1034,164 @@
   const MAS_SUBJECTS = [...BASE_SUBJECTS].sort((a, b) => a.localeCompare(b));
   MAS_SUBJECTS.push('Other');
 
+  // Official BPSC Form-5A (Non-Cadre) dropdown lists
+  const BPSC_FF_STATUSES = [
+    'Non Freedom Fighter',
+    'Children of Freedom Fighter',
+    'Children of Birangana (War Heroine)',
+    'Children of Martyred Freedom Fighter'
+  ];
+
+  const BPSC_MARITAL_STATUSES = [
+    'Single',
+    'Married'
+  ];
+
+  const BPSC_EXAM_CENTRES = [
+    'DHAKA',
+    'RAJSHAHI',
+    'CHITTAGONG',
+    'KHULNA',
+    'BARISAL',
+    'SYLHET',
+    'RANGPUR',
+    'MYMENSINGH'
+  ];
+
+  const BPSC_SSC_EXAMS = [
+    'S.S.C',
+    'Dakhil',
+    'S.S.C/Dakhil Vocational',
+    'O Level/Cambridge',
+    'S.S.C Equivalent'
+  ];
+
+  const BPSC_HSC_EXAMS = [
+    'H.S.C',
+    'Alim',
+    'Diploma in Commerce/BM',
+    'Diploma in Engineering/Diploma',
+    'A Level/Sr. Cambridge',
+    'H.S.C Equivalent',
+    'Diploma (Nursing/Midwifery)',
+    'HSC Vocational'
+  ];
+
+  const BPSC_BOARDS = [
+    'Dhaka',
+    'Comilla',
+    'Rajshahi',
+    'Jessore',
+    'Chittagong',
+    'Barisal',
+    'Sylhet',
+    'Dinajpur',
+    'Madrasah',
+    'Technical',
+    'Mymensingh',
+    'Cambridge International - IGCE',
+    'Edexcel International',
+    'Bangladesh Nursing and Midwifery Council',
+    'Others'
+  ];
+
+  const BPSC_SSC_RESULT_TYPES = [
+    'GPA(out of 5)',
+    'GPA(out of 4)',
+    '1st Division',
+    '2nd Division',
+    'Passed'
+  ];
+
+  const BPSC_HSC_RESULT_TYPES = [
+    'GPA(out of 5)',
+    'GPA(out of 4)',
+    '1st Division',
+    '2nd Division',
+    'Passed'
+  ];
+
+  const BPSC_SSC_GROUPS = [
+    'Science',
+    'Humanities',
+    'Business Studies',
+    'Others'
+  ];
+
+  const BPSC_GRA_EXAMS = [
+    'B.Sc (Engineering/Architecture)',
+    'B.Sc (Agricultural Science)',
+    'M.B.B.S/B.D.S',
+    'Honours',
+    'Pass Course',
+    'A & B Section of A.M.I.E',
+    'B.Sc/Bachelor (Nursing)',
+    'Others'
+  ];
+
+  const BPSC_GRA_RESULT_TYPES = [
+    'GPA/CGPA in scale 4',
+    'GPA/CGPA in scale 5',
+    '1st Class',
+    '2nd Class',
+    'Passed',
+    'Passed (MBBS/BDS)'
+  ];
+
+  const BPSC_GRA_DURATIONS = [
+    '01 Year',
+    '02 Years',
+    '03 Years',
+    '04 Years',
+    '05 Years'
+  ];
+
+  const BPSC_MAS_EXAMS = [
+    'M.A',
+    'M.S.S',
+    'M.Sc/M.S',
+    'M.Com',
+    'M.B.A',
+    'L.L.M',
+    'Others'
+  ];
+
+  const BPSC_MAS_RESULT_TYPES = [
+    'GPA/CGPA in scale 4',
+    'GPA/CGPA in scale 5',
+    '1st Class',
+    '2nd Class',
+    'Passed'
+  ];
+
+  const BPSC_MAS_DURATIONS = [
+    '01 Year',
+    '1.5 Years',
+    '02 Years',
+    '03 Years'
+  ];
+
+  const BPSC_EXTRA_SUBJECTS = [
+    'Cyber Security',
+    'Data Science',
+    'Disaster Management',
+    'Health Economics',
+    'Information Com. Tech. (ICT)',
+    'Physiotherapy',
+    'Public Health',
+    'Software and Network Engineering'
+  ];
+
+  const BPSC_GRA_SUBJECTS = Array.from(new Set([...GRA_ONLY_DEGREES, ...BASE_SUBJECTS, ...BPSC_EXTRA_SUBJECTS]))
+    .sort((a, b) => a.localeCompare(b));
+  BPSC_GRA_SUBJECTS.push('Others');
+
+  const BPSC_MAS_SUBJECTS = Array.from(new Set([...BASE_SUBJECTS, ...BPSC_EXTRA_SUBJECTS]))
+    .sort((a, b) => a.localeCompare(b));
+  BPSC_MAS_SUBJECTS.push('Others');
+
+  const BPSC_UNIVERSITIES = UNIVERSITIES.map((u) => (u === 'Other' ? 'Others' : u));
+
   const TeletalkData = {
     RELIGIONS,
     GENDERS,
@@ -1061,7 +1219,25 @@
     PASSING_YEARS,
     UNIVERSITIES,
     GRA_SUBJECTS,
-    MAS_SUBJECTS
+    MAS_SUBJECTS,
+    BPSC_FF_STATUSES,
+    BPSC_MARITAL_STATUSES,
+    BPSC_EXAM_CENTRES,
+    BPSC_SSC_EXAMS,
+    BPSC_HSC_EXAMS,
+    BPSC_BOARDS,
+    BPSC_SSC_RESULT_TYPES,
+    BPSC_HSC_RESULT_TYPES,
+    BPSC_SSC_GROUPS,
+    BPSC_GRA_EXAMS,
+    BPSC_GRA_RESULT_TYPES,
+    BPSC_GRA_DURATIONS,
+    BPSC_MAS_EXAMS,
+    BPSC_MAS_RESULT_TYPES,
+    BPSC_MAS_DURATIONS,
+    BPSC_GRA_SUBJECTS,
+    BPSC_MAS_SUBJECTS,
+    BPSC_UNIVERSITIES
   };
 
   if (typeof window !== 'undefined') {

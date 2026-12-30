@@ -80,21 +80,32 @@
     ['buddhism', 'buddhist'],
     ['christianity', 'christian'],
     ['single', 'unmarried'],
-    ['not applicable', 'non quota', 'non-quota', 'none', 'n/a'],
-    ['child of freedom fighter', 'freedom fighter', 'ff'],
+    ['other', 'others'],
+    ['not applicable', 'non quota', 'non-quota', 'none', 'n/a', 'non freedom fighter'],
+    ['child of freedom fighter', 'children of freedom fighter', 'freedom fighter', 'ff'],
+    ['child of war heroine (birangana)', 'children of birangana (war heroine)', 'birangana'],
+    ['child of martyred freedom fighter', 'children of martyred freedom fighter', 'martyred freedom fighter'],
     ['physically challenged', 'physically handicapped', 'disabled'],
     ['govt. employee', 'govt. service', 'government service', 'govt employee'],
     ['semi govt. employee', 'semi-govt. service', 'semi govt employee'],
 
     // Education Results, Exams, Durations
-    ['gpa(out of 5)', 'gpa (out of 5)', 'gpa out of 5', 'cgpa(out of 5)', 'cgpa (out of 5)', 'cgpa out of 5'],
-    ['gpa(out of 4)', 'gpa (out of 4)', 'gpa out of 4', 'cgpa(out of 4)', 'cgpa (out of 4)', 'cgpa out of 4'],
+    ['gpa(out of 5)', 'gpa (out of 5)', 'gpa out of 5', 'cgpa(out of 5)', 'cgpa (out of 5)', 'cgpa out of 5', 'gpa/cgpa in scale 5', 'gpa / cgpa in scale 5'],
+    ['gpa(out of 4)', 'gpa (out of 4)', 'gpa out of 4', 'cgpa(out of 4)', 'cgpa (out of 4)', 'cgpa out of 4', 'gpa/cgpa in scale 4', 'gpa / cgpa in scale 4'],
     ['1st division', 'first division', '1st class', 'first class'],
     ['2nd division', 'second division', '2nd class', 'second class'],
     ['3rd division', 'third division', '3rd class', 'third class'],
+    ['passed (mbbs/bds)', 'passed mbbs/bds'],
     ['honors', 'honours'],
     ['pass course', 'degree (pass)', 'degree pass'],
-    ['m.b.b.s./b.d.s', 'mbbs/bds', 'mbbs'],
+    ['b.sc engineering', 'b.sc (engineering/architecture)', 'b.sc in engineering'],
+    ['b.sc in agricultural science', 'b.sc (agricultural science)'],
+    ['m.b.b.s./b.d.s', 'm.b.b.s/b.d.s', 'mbbs/bds', 'mbbs'],
+    ['m.sc', 'm.sc/m.s', 'm.s'],
+    ['s.s.c/dakhil vocational', 'ssc vocational', 'dakhil vocational'],
+    ['h.s.c vocational', 'hsc vocational'],
+    ['diploma in commerce/bm', 'diploma in commerce', 'hsc(bm)'],
+    ['diploma in engineering/diploma', 'diploma in engineering'],
     ['o level/cambridge', 'o level', 'o-level'],
     ['a level/sr. cambridge', 'a level', 'a-level'],
     ['01 year', '1 year', '1yr'],
@@ -172,6 +183,47 @@
   }
 
   const sectionContainerCache = new Map();
+  const containerDomCache = new Map();
+
+  function getContainerDom(container) {
+    if (!container) return { labels: [], cells: [] };
+    if (containerDomCache.has(container)) {
+      if (container === document || container.isConnected) {
+        return containerDomCache.get(container);
+      }
+      containerDomCache.delete(container);
+    }
+    const entry = {
+      labels: Array.from(container.querySelectorAll('label')),
+      cells: Array.from(container.querySelectorAll('td, th'))
+    };
+    containerDomCache.set(container, entry);
+    return entry;
+  }
+
+  function parseIsoDateParts(isoDate) {
+    const clean = String(isoDate || '').trim();
+    const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return null;
+    const yyyy = match[1];
+    const mm = match[2];
+    const dd = match[3];
+    const yearNum = parseInt(yyyy, 10);
+    const monthNum = parseInt(mm, 10);
+    const dayNum = parseInt(dd, 10);
+    if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) {
+      return null;
+    }
+    const check = new Date(Date.UTC(yearNum, monthNum - 1, dayNum));
+    if (
+      check.getUTCFullYear() !== yearNum ||
+      check.getUTCMonth() !== monthNum - 1 ||
+      check.getUTCDate() !== dayNum
+    ) {
+      return null;
+    }
+    return { iso: clean, yyyy, mm, dd, yearNum, monthNum, dayNum };
+  }
 
   function formatLocalDateIso(date = new Date()) {
     const d = date instanceof Date ? date : new Date(date);
@@ -236,20 +288,36 @@
 
   function isCaptchaField(el) {
     if (!el || el.nodeType !== 1) return false;
-    const meta = `${el.id || ''} ${el.name || ''} ${typeof el.className === 'string' ? el.className : ''} ${el.placeholder || ''}`.toLowerCase();
+    const idLower = String(el.id || '').toLowerCase();
+    const nameLower = String(el.name || '').toLowerCase();
+    if (idLower === 'validation' || nameLower === 'validation') {
+      return true;
+    }
+    const meta = `${idLower} ${nameLower} ${typeof el.className === 'string' ? el.className : ''} ${el.placeholder || ''}`.toLowerCase();
     if (/\bcaptcha\b|captcha_|_captcha|verif(?:ication)?_?code|validation_?code|security_?code|\btxt_code\b/i.test(meta)) {
       return true;
     }
 
     const fs = typeof el.closest === 'function' ? el.closest('fieldset') : null;
     const legend = fs ? fs.querySelector('legend') : null;
-    if (legend && /^\s*verification\s*code\s*$|\bcaptcha\b|security\s*code|যাচাইকরণ\s*কোড/i.test(legend.textContent || '')) {
+    if (legend && /^\s*(?:verification|validation)\s*code\s*$|\bcaptcha\b|security\s*code|যাচাইকরণ\s*কোড/i.test(legend.textContent || '')) {
       return true;
+    }
+
+    const row = typeof el.closest === 'function' ? el.closest('tr') : null;
+    if (row && !el.closest('fieldset')) {
+      const cells = row.querySelectorAll('td, th');
+      for (const cell of cells) {
+        const txt = String(cell.textContent || '').trim();
+        if (txt.length > 0 && txt.length < 40 && /^\s*(?:validation|verification)\s*code\b/i.test(txt)) {
+          return true;
+        }
+      }
     }
 
     if (el.id) {
       const lbl = findLabelForId(el.id);
-      if (lbl && /enter\s+the\s+verification\s+code|\bcaptcha\b|security\s*code/i.test(lbl.textContent || '')) {
+      if (lbl && /enter\s+the\s+(?:verification|validation)\s+code|\bcaptcha\b|security\s*code/i.test(lbl.textContent || '')) {
         return true;
       }
     }
@@ -394,9 +462,9 @@
     // Layer 2: Section-scoped label & table-cell heuristic
     if (labelPatterns.length === 0) return null;
     const container = findSectionContainer(section);
+    const { labels, cells } = getContainerDom(container);
 
     // 2A. Inspect <label> elements
-    const labels = Array.from(container.querySelectorAll('label'));
     for (const label of labels) {
       const text = normalizeText(label.textContent || '').replace(/\*+$/, '').trim();
       if (!text) continue;
@@ -407,7 +475,6 @@
     }
 
     // 2B. Inspect legacy <td> / <th> cells
-    const cells = Array.from(container.querySelectorAll('td, th'));
     for (const cell of cells) {
       if (cell.querySelector('input, select, textarea') && (cell.textContent || '').trim().length > 80) {
         continue;
@@ -541,17 +608,28 @@
     return (2 * matches) / (a.length - 1 + (b.length - 1));
   }
 
+  function isPlaceholderOption(opt) {
+    if (!opt || opt.disabled) return true;
+    const val = String(opt.value || '').trim();
+    const txt = normalizeText(opt.textContent || '');
+    const isSelectPrompt =
+      txt === '' ||
+      txt === 'select' ||
+      txt === 'select one' ||
+      txt.startsWith('select ') ||
+      txt.startsWith('--');
+    if (val === '' && isSelectPrompt) {
+      return true;
+    }
+    if (val === '0' && isSelectPrompt) {
+      return true;
+    }
+    return false;
+  }
+
   function findMatchingOption(selectEl, targetValue) {
     if (!selectEl || !targetValue) return null;
-    const options = Array.from(selectEl.options || []).filter((opt) => {
-      if (opt.disabled) return false;
-      const val = String(opt.value || '').trim();
-      const txt = normalizeText(opt.textContent || '');
-      if (val === '' && (txt === '' || txt === 'select' || txt.startsWith('select ') || txt.startsWith('--'))) {
-        return false;
-      }
-      return true;
-    });
+    const options = Array.from(selectEl.options || []).filter((opt) => !isPlaceholderOption(opt));
 
     if (options.length === 0) return null;
 
@@ -587,12 +665,12 @@
       }
     }
 
-    // Tier 3: Parenthetical / Sadar strip match (e.g. "Barishal Sadar" <-> "Barishal Sadar (Kotwali)")
+    // Tier 3: Strip parentheticals & BPSC [code] tags (e.g. "Barishal Sadar (Kotwali)", "Economics [118]", "Others [999]")
     for (const cand of candidates) {
-      const candBase = cand.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+      const candBase = cand.replace(/\s*(?:\([^)]*\)|\[[^\]]*\])\s*/g, ' ').replace(/\s+/g, ' ').trim();
       const candBaseComp = compactText(candBase);
       for (const rec of optRecords) {
-        const optBase = rec.normText.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+        const optBase = rec.normText.replace(/\s*(?:\([^)]*\)|\[[^\]]*\])\s*/g, ' ').replace(/\s+/g, ' ').trim();
         if (candBase && optBase && (optBase === candBase || compactText(optBase) === candBaseComp)) {
           return rec.opt;
         }
@@ -638,12 +716,13 @@
 
   function getValidOptionCount(selectEl) {
     if (!selectEl) return 0;
-    return Array.from(selectEl.options || []).filter((o) => !o.disabled && String(o.value || '').trim() !== '').length;
+    return Array.from(selectEl.options || []).filter((o) => !isPlaceholderOption(o)).length;
   }
 
   function waitForSelectOptions(finderFn, targetValue, timeoutMs = DEFAULT_WAIT_TIMEOUT_MS) {
     return new Promise((resolve) => {
       const checkReady = () => {
+        containerDomCache.clear();
         const sel = finderFn();
         if (!sel || sel.disabled) return null;
         if (targetValue) {
@@ -713,7 +792,11 @@
           if (debounceId) clearTimeout(debounceId);
           debounceId = setTimeout(evaluate, MUTATION_DEBOUNCE_MS);
         });
-        observer.observe(observeNode, observeOpts);
+        try {
+          observer.observe(observeNode, observeOpts);
+        } catch (_err) {
+          observer = null;
+        }
       }
 
       scheduleQuietSettle();
@@ -732,6 +815,7 @@
   function waitForVisibleAndEnabled(finderFn, timeoutMs = DEFAULT_WAIT_TIMEOUT_MS) {
     return new Promise((resolve) => {
       const checkReady = () => {
+        containerDomCache.clear();
         const el = finderFn();
         if (el && isElementInteractive(el)) return el;
         return null;
@@ -772,12 +856,16 @@
             if (found) finish(found);
           }, MUTATION_DEBOUNCE_MS);
         });
-        observer.observe(observeNode, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ['disabled', 'class', 'style', 'hidden']
-        });
+        try {
+          observer.observe(observeNode, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['disabled', 'class', 'style', 'hidden']
+          });
+        } catch (_err) {
+          observer = null;
+        }
       }
 
       const pollMs = observer ? 250 : 80;
@@ -817,6 +905,45 @@
 
   let toastAutoHideTimer = null;
   let toastRefs = null;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function createSvgEl(tag, attrs = {}) {
+    const el = typeof document.createElementNS === 'function'
+      ? document.createElementNS(SVG_NS, tag)
+      : document.createElement(tag);
+    for (const [key, val] of Object.entries(attrs)) {
+      if (typeof el.setAttribute === 'function') {
+        el.setAttribute(key, String(val));
+      }
+    }
+    return el;
+  }
+
+  function createToastIcon(variant) {
+    const svg = createSvgEl('svg', {
+      width: '16',
+      height: '16',
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true'
+    });
+    if (variant === 'success') {
+      svg.appendChild(createSvgEl('path', { d: 'M20 6L9 17l-5-5' }));
+    } else if (variant === 'warn') {
+      svg.appendChild(createSvgEl('path', { d: 'M12 9v4' }));
+      svg.appendChild(createSvgEl('path', { d: 'M12 17h.01' }));
+      svg.appendChild(createSvgEl('path', { d: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' }));
+    } else {
+      svg.appendChild(createSvgEl('circle', { cx: '12', cy: '12', r: '10' }));
+      svg.appendChild(createSvgEl('path', { d: 'M12 16v-4' }));
+      svg.appendChild(createSvgEl('path', { d: 'M12 8h.01' }));
+    }
+    return svg;
+  }
 
   function ensureToastUi() {
     if (toastRefs && toastRefs.host && toastRefs.host.isConnected) {
@@ -839,57 +966,80 @@
         right: 20px;
         bottom: 20px;
         z-index: 2147483647;
-        max-width: 390px;
-        min-width: 280px;
-        background: #064e3b;
-        color: #ecfdf5;
-        border: 1.5px solid #10b981;
-        border-radius: 12px;
-        padding: 13px 15px;
+        max-width: 380px;
+        min-width: 270px;
+        background: #ffffff;
+        color: #1f2937;
+        border: 1px solid #d1d5db;
+        border-left: 3px solid #2563eb;
+        border-radius: 6px;
+        padding: 11px 12px;
         font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        font-size: 13.5px;
-        line-height: 1.45;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+        font-size: 13px;
+        line-height: 1.4;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
         display: flex;
         align-items: flex-start;
-        justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
+      }
+      #${TOAST_ID}.tjf-toast-success {
+        border-left-color: #16a34a;
       }
       #${TOAST_ID}.tjf-toast-warn {
-        background: #78350f;
-        color: #fffbeb;
-        border-color: #f59e0b;
+        border-left-color: #d97706;
+      }
+      #${TOAST_ID} .tjf-toast-icon {
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
+        color: #2563eb;
+      }
+      #${TOAST_ID}.tjf-toast-success .tjf-toast-icon {
+        color: #16a34a;
+      }
+      #${TOAST_ID}.tjf-toast-warn .tjf-toast-icon {
+        color: #d97706;
       }
       #${TOAST_ID} .tjf-toast-body {
+        flex: 1;
+        min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 3px;
+        gap: 2px;
       }
       #${TOAST_ID} .tjf-toast-title {
-        font-weight: 700;
-        font-size: 13.5px;
+        font-weight: 600;
+        font-size: 13px;
+        color: #111827;
       }
       #${TOAST_ID} .tjf-toast-sub {
         font-size: 12px;
-        opacity: 0.92;
+        color: #4b5563;
       }
       #${TOAST_ID} .tjf-toast-close {
+        flex-shrink: 0;
         background: transparent;
         border: none;
-        color: inherit;
-        font-size: 16px;
-        line-height: 1;
+        color: #6b7280;
         cursor: pointer;
-        opacity: 0.8;
-        padding: 2px 4px;
+        padding: 2px;
+        border-radius: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
       }
       #${TOAST_ID} .tjf-toast-close:hover {
-        opacity: 1;
+        color: #111827;
+        background: #f3f4f6;
       }
     `;
 
     const box = document.createElement('div');
     box.id = TOAST_ID;
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'tjf-toast-icon';
+
     const body = document.createElement('div');
     body.className = 'tjf-toast-body';
     const titleEl = document.createElement('div');
@@ -902,8 +1052,24 @@
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'tjf-toast-close';
-    closeBtn.textContent = '✕';
     closeBtn.title = 'Dismiss';
+    if (typeof closeBtn.setAttribute === 'function') {
+      closeBtn.setAttribute('aria-label', 'Dismiss');
+    }
+    const closeSvg = createSvgEl('svg', {
+      width: '14',
+      height: '14',
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true'
+    });
+    closeSvg.appendChild(createSvgEl('path', { d: 'M18 6L6 18' }));
+    closeSvg.appendChild(createSvgEl('path', { d: 'M6 6l12 12' }));
+    closeBtn.appendChild(closeSvg);
     closeBtn.addEventListener('click', () => {
       if (toastAutoHideTimer) {
         clearTimeout(toastAutoHideTimer);
@@ -913,20 +1079,23 @@
       toastRefs = null;
     });
 
+    box.appendChild(iconWrap);
     box.appendChild(body);
     box.appendChild(closeBtn);
     shadowRoot.appendChild(toastStyle);
     shadowRoot.appendChild(box);
     (document.body || document.documentElement).appendChild(host);
 
-    toastRefs = { host, box, titleEl, subEl };
+    toastRefs = { host, box, iconWrap, titleEl, subEl };
     return toastRefs;
   }
 
   function showToast(title, subtitle = '', variant = 'info', autoHideMs = 0) {
     injectStyles();
     const ui = ensureToastUi();
-    ui.box.className = variant === 'warn' ? 'tjf-toast-warn' : '';
+    ui.box.className =
+      variant === 'warn' ? 'tjf-toast-warn' : variant === 'success' ? 'tjf-toast-success' : '';
+    ui.iconWrap.replaceChildren(createToastIcon(variant));
     ui.titleEl.textContent = title;
     ui.subEl.textContent = subtitle;
     ui.subEl.style.display = subtitle ? 'block' : 'none';
@@ -989,12 +1158,15 @@
         checkbox.checked = desired;
         dispatchFieldEvents(checkbox, false);
       }
+      containerDomCache.clear();
     }
     return true;
   }
 
   function fillTextField(el, value, stats) {
-    if (!el || !value) return false;
+    if (!el || value === undefined || value === null) return false;
+    const strVal = String(value).trim();
+    if (!strVal) return false;
     // Leave pre-verified locked fields intact if already populated
     if ((el.disabled || el.readOnly) && String(el.value || '').trim() !== '') {
       markFilled(el, stats);
@@ -1003,7 +1175,6 @@
     }
     if (!isElementInteractive(el)) return false;
 
-    const strVal = String(value).trim();
     const maxLen = el.maxLength && el.maxLength > 0 ? el.maxLength : 0;
     const finalVal = maxLen > 0 ? strVal.slice(0, maxLen) : strVal;
 
@@ -1016,7 +1187,12 @@
 
   function selectOptionSmart(selectEl, targetValue, stats) {
     if (!selectEl || !targetValue) return false;
-    if ((selectEl.disabled || selectEl.readOnly) && String(selectEl.value || '').trim() !== '') {
+    const opts = Array.from(selectEl.options || []);
+    const selectedOpt =
+      selectEl.selectedIndex >= 0 && opts[selectEl.selectedIndex]
+        ? opts[selectEl.selectedIndex]
+        : opts.find((o) => o.selected) || null;
+    if ((selectEl.disabled || selectEl.readOnly) && selectedOpt && !isPlaceholderOption(selectedOpt)) {
       markFilled(selectEl, stats);
       stats.filledCount++;
       return true;
@@ -1030,9 +1206,16 @@
       return false;
     }
 
+    const optIdx = opts.indexOf(matched);
     setNativeValue(selectEl, matched.value);
-    matched.selected = true;
+    for (const opt of opts) {
+      opt.selected = opt === matched;
+    }
+    if (optIdx >= 0) {
+      selectEl.selectedIndex = optIdx;
+    }
     dispatchFieldEvents(selectEl, false);
+    containerDomCache.clear();
     markFilled(selectEl, stats);
     stats.filledCount++;
     return true;
@@ -1048,22 +1231,25 @@
     }
 
     if (el.type === 'radio' && el.name) {
-      const radios = Array.from(document.querySelectorAll(`input[type="radio"][name="${CSS.escape(el.name)}"]`));
+      const escName =
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(el.name) : el.name;
+      const radios = Array.from(document.querySelectorAll(`input[type="radio"][name="${escName}"]`));
       const targetNorm = normalizeText(targetValue);
       const candidates = buildTargetCandidates(targetValue);
       for (const radio of radios) {
-        const lbl = radio.id ? findLabelForId(radio.id) : radio.closest('label');
+        if (!isElementInteractive(radio)) continue;
+        const lbl =
+          (radio.id ? findLabelForId(radio.id) : null) ||
+          (typeof radio.closest === 'function' ? radio.closest('label') : null);
         const lblText = normalizeText(lbl ? lbl.textContent : '');
         const valText = normalizeText(radio.value);
         if (candidates.includes(valText) || candidates.includes(lblText) || (targetNorm && valText === targetNorm)) {
-          const hadChecked = Boolean(radio.checked);
           radio.click();
           if (!radio.checked) {
             radio.checked = true;
             dispatchFieldEvents(radio, false);
-          } else if (!hadChecked) {
-            // Native radio.click() already transitioned checked state & fired events
           }
+          containerDomCache.clear();
           markFilled(radio, stats);
           stats.filledCount++;
           return true;
@@ -1074,11 +1260,15 @@
   }
 
   function formatDobForTextInput(isoDate, inputEl) {
-    const [yyyy, mm, dd] = isoDate.split('-');
+    const parsed = parseIsoDateParts(isoDate);
+    if (!parsed) return '';
+    const { yyyy, mm, dd } = parsed;
+    const dataFmt =
+      inputEl && typeof inputEl.getAttribute === 'function' ? inputEl.getAttribute('data-format') || '' : '';
     const hint = (
-      (inputEl.placeholder || '') + ' ' +
-      (inputEl.getAttribute('data-format') || '') + ' ' +
-      (inputEl.title || '')
+      ((inputEl && inputEl.placeholder) || '') + ' ' +
+      dataFmt + ' ' +
+      ((inputEl && inputEl.title) || '')
     ).toLowerCase();
 
     const yyyyFirst = hint.match(/yyyy([-/.])mm\1dd/);
@@ -1097,8 +1287,9 @@
   }
 
   function fillDob(dobValue, stats) {
-    if (!dobValue || !/^\d{4}-\d{2}-\d{2}$/.test(dobValue)) return;
-    const [yyyy, mm, dd] = dobValue.split('-');
+    const parsed = parseIsoDateParts(dobValue);
+    if (!parsed) return;
+    const { iso, yyyy, mm, dd, monthNum, dayNum } = parsed;
 
     const mainDob = findFieldElement(FIELD_MAP.dob);
     if (mainDob) {
@@ -1108,7 +1299,7 @@
         return;
       }
       if (isElementInteractive(mainDob)) {
-        const valToSet = mainDob.type === 'date' ? dobValue : formatDobForTextInput(dobValue, mainDob);
+        const valToSet = mainDob.type === 'date' ? iso : formatDobForTextInput(iso, mainDob);
         setNativeValue(mainDob, valToSet);
         dispatchFieldEvents(mainDob, true);
         markFilled(mainDob, stats);
@@ -1123,13 +1314,11 @@
     const yearEl = findFieldElement(FIELD_MAP.dob_year);
 
     if (dayEl) {
-      const dayNum = String(parseInt(dd, 10));
-      const dayChoice = findMatchingOption(dayEl, dd) ? dd : dayNum;
+      const dayChoice = findMatchingOption(dayEl, dd) ? dd : String(dayNum);
       selectOptionSmart(dayEl, dayChoice, stats);
     }
     if (monthEl) {
-      const monthIdx = parseInt(mm, 10) - 1;
-      const monthAliases = MONTH_NAMES[monthIdx] || [mm];
+      const monthAliases = MONTH_NAMES[monthNum - 1] || [mm];
       let matched = false;
       for (const alias of monthAliases) {
         if (findMatchingOption(monthEl, alias)) {
@@ -1160,32 +1349,38 @@
     name_bn: {
       kind: 'text',
       section: 'basic',
-      selectors: ['#name_bn', '[name="name_bn"]', '#bname', '[name="bname"]', '#applicant_name_bn', '[name="applicant_name_bn"]'],
-      labelPatterns: [/আবেদনকারীর\s*নাম/, /name.*bangla/i]
+      selectors: ['#name_bn', '[name="name_bn"]', '#bn_name', '[name="bn_name"]', '#bname', '[name="bname"]', '#applicant_name_bn', '[name="applicant_name_bn"]'],
+      labelPatterns: [/আবেদনকারীর\s*নাম/, /প্রার্থীর\s*নাম/, /name.*bangla/i]
     },
     father: {
       kind: 'text',
       section: 'basic',
-      selectors: ['#father', '[name="father"]', '#fname', '[name="fname"]', '#father_name', '[name="father_name"]'],
+      selectors: ['#father', '[name="father"]', '#fathername', '[name="fathername"]', '#fname', '[name="fname"]', '#father_name', '[name="father_name"]'],
       labelPatterns: [/^father'?s\s*name$/i, /father'?s\s*name\s*(?:\(english\))?/i]
     },
     father_bn: {
       kind: 'text',
       section: 'basic',
-      selectors: ['#father_bn', '[name="father_bn"]', '#bfname', '[name="bfname"]', '#father_name_bn', '[name="father_name_bn"]'],
+      selectors: ['#father_bn', '[name="father_bn"]', '#bn_father', '[name="bn_father"]', '#bfname', '[name="bfname"]', '#father_name_bn', '[name="father_name_bn"]'],
       labelPatterns: [/পিতার\s*নাম/, /father.*bangla/i]
     },
     mother: {
       kind: 'text',
       section: 'basic',
-      selectors: ['#mother', '[name="mother"]', '#mname', '[name="mname"]', '#mother_name', '[name="mother_name"]'],
+      selectors: ['#mother', '[name="mother"]', '#mothername', '[name="mothername"]', '#mname', '[name="mname"]', '#mother_name', '[name="mother_name"]'],
       labelPatterns: [/^mother'?s\s*name$/i, /mother'?s\s*name\s*(?:\(english\))?/i]
     },
     mother_bn: {
       kind: 'text',
       section: 'basic',
-      selectors: ['#mother_bn', '[name="mother_bn"]', '#bmname', '[name="bmname"]', '#mother_name_bn', '[name="mother_name_bn"]'],
+      selectors: ['#mother_bn', '[name="mother_bn"]', '#bn_mother', '[name="bn_mother"]', '#bmname', '[name="bmname"]', '#mother_name_bn', '[name="mother_name_bn"]'],
       labelPatterns: [/মাতার\s*নাম/, /mother.*bangla/i]
+    },
+    bn_address: {
+      kind: 'text',
+      section: 'basic',
+      selectors: ['#bn_address', '[name="bn_address"]'],
+      labelPatterns: [/যোগাযোগের\s*ঠিকানা/]
     },
     dob: {
       kind: 'date',
@@ -1229,10 +1424,28 @@
       selectors: ['#gender', '[name="gender"]', '#sex', '[name="sex"]'],
       labelPatterns: [/^gender$/i, /^sex$/i, /লিঙ্গ/]
     },
+    ff_status: {
+      kind: 'selectOrRadio',
+      section: 'basic',
+      selectors: ['#ffq', '[name="ffq"]'],
+      labelPatterns: [/freedom\s*fighter\s*status/i]
+    },
+    ethnic_minority: {
+      kind: 'selectOrRadio',
+      section: 'basic',
+      selectors: ['input[type="radio"][name="trq"]', '[name="trq"]', '#tribal1'],
+      labelPatterns: [/ethnic\s*minority/i]
+    },
+    physically_handicapped: {
+      kind: 'selectOrRadio',
+      section: 'basic',
+      selectors: ['input[type="radio"][name="phc"]', '[name="phc"]', '#phc1'],
+      labelPatterns: [/physically\s*handicapped/i]
+    },
     nid_has: {
       kind: 'selectOrRadio',
       section: 'basic',
-      selectors: ['#nid', '[name="nid"]', '#nid_status', '[name="nid_status"]', '#has_nid', '[name="has_nid"]'],
+      selectors: ['#nid', 'input[type="radio"][name="nid"]', '[name="nid"]', '#nid_status', '[name="nid_status"]', '#has_nid', '[name="has_nid"]'],
       labelPatterns: [/^national\s*id$/i, /^nid$/i, /জাতীয়\s*পরিচয়পত্র|জাতীয়\s*পরিচয়পত্র/]
     },
     nid_no: {
@@ -1274,7 +1487,7 @@
     spouse_name: {
       kind: 'text',
       section: 'basic',
-      selectors: ['#spouse_name', '[name="spouse_name"]', '#sname', '[name="sname"]', '#spouse', '[name="spouse"]'],
+      selectors: ['#spouse_name', '[name="spouse_name"]', '[name="s_name"]', '#s_name', '#sname', '[name="sname"]', '#spouse', '[name="spouse"]'],
       labelPatterns: [/spouse\s*name/i, /স্বামী\/স্ত্রী/]
     },
     mobile: {
@@ -1286,7 +1499,7 @@
     confirm_mobile: {
       kind: 'text',
       section: 'basic',
-      selectors: ['#confirm_mobile', '[name="confirm_mobile"]', '#c_mobile', '[name="c_mobile"]', '#confirm_mobileno', '[name="confirm_mobileno"]', '#retype_mobile', '[name="retype_mobile"]'],
+      selectors: ['#confirm_mobile', '[name="confirm_mobile"]', '#confirmmobile', '[name="confirmmobile"]', '#c_mobile', '[name="c_mobile"]', '#confirm_mobileno', '[name="confirm_mobileno"]', '#retype_mobile', '[name="retype_mobile"]'],
       labelPatterns: [/confirm\s*mobile/i, /re-?type\s*mobile/i]
     },
     email: {
@@ -1339,6 +1552,12 @@
       selectors: ['#present_upazila', '[name="present_upazila"]', '#present_thana', '[name="present_thana"]', '#present_ps', '[name="present_ps"]', '#menu_one_list', '[name="menu_one_list"]'],
       labelPatterns: [/upazila|thana|p\.?s\.?/i, /উপজেলা|থানা/]
     },
+    present_upazila_other: {
+      kind: 'text',
+      section: 'present_address',
+      selectors: ['#ops1', '[name="ops1"]'],
+      labelPatterns: []
+    },
     present_post: {
       kind: 'text',
       section: 'present_address',
@@ -1348,14 +1567,14 @@
     present_postcode: {
       kind: 'text',
       section: 'present_address',
-      selectors: ['#present_postcode', '[name="present_postcode"]', '#present_pc', '[name="present_pc"]', '#present_post_code', '[name="present_post_code"]'],
+      selectors: ['#present_postcode', '[name="present_postcode"]', '#present_pcode', '[name="present_pcode"]', '#present_pc', '[name="present_pc"]', '#present_post_code', '[name="present_post_code"]'],
       labelPatterns: [/post\s*code/i, /পোস্ট\s*কোড/]
     },
 
     same_as_present: {
       kind: 'checkbox',
       section: 'permanent_address',
-      selectors: ['#same_as_present', '[name="same_as_present"]', '#same_address', '[name="same_address"]', '#copy_address', '[name="copy_address"]'],
+      selectors: ['#same_as_present', '[name="same_as_present"]', '#copy', '[name="copy"]', '#same_address', '[name="same_address"]', '#copy_address', '[name="copy_address"]'],
       labelPatterns: [/same\s*as\s*present/i]
     },
 
@@ -1376,13 +1595,19 @@
       kind: 'select',
       section: 'permanent_address',
       selectors: ['#permanent_district', '[name="permanent_district"]', '#permanent_dist', '[name="permanent_dist"]', '#menu_two', '[name="menu_two"]'],
-      labelPatterns: [/^district$/i, /জেলা/]
+      labelPatterns: [/^district$/i, /home\s*district/i, /জেলা/]
     },
     permanent_upazila: {
       kind: 'select',
       section: 'permanent_address',
       selectors: ['#permanent_upazila', '[name="permanent_upazila"]', '#permanent_thana', '[name="permanent_thana"]', '#permanent_ps', '[name="permanent_ps"]', '#menu_two_list', '[name="menu_two_list"]'],
       labelPatterns: [/upazila|thana|p\.?s\.?/i, /উপজেলা|থানা/]
+    },
+    permanent_upazila_other: {
+      kind: 'text',
+      section: 'permanent_address',
+      selectors: ['#ops2', '[name="ops2"]'],
+      labelPatterns: []
     },
     permanent_post: {
       kind: 'text',
@@ -1393,7 +1618,7 @@
     permanent_postcode: {
       kind: 'text',
       section: 'permanent_address',
-      selectors: ['#permanent_postcode', '[name="permanent_postcode"]', '#permanent_pc', '[name="permanent_pc"]', '#permanent_post_code', '[name="permanent_post_code"]'],
+      selectors: ['#permanent_postcode', '[name="permanent_postcode"]', '#permanent_pcode', '[name="permanent_pcode"]', '#permanent_pc', '[name="permanent_pc"]', '#permanent_post_code', '[name="permanent_post_code"]'],
       labelPatterns: [/post\s*code/i, /পোস্ট\s*কোড/]
     },
 
@@ -1534,6 +1759,12 @@
       selectors: ['#gra_exam', '[name="gra_exam"]', '#exam3', '[name="exam3"]'],
       labelPatterns: [/examination/i]
     },
+    gra_exam_other: {
+      kind: 'text',
+      section: 'graduation',
+      selectors: ['#other_exam3', '[name="other_exam3"]', '#gra_exam_other', '[name="gra_exam_other"]'],
+      labelPatterns: []
+    },
     gra_subject: {
       kind: 'select',
       section: 'graduation',
@@ -1587,7 +1818,7 @@
     mas_applicable: {
       kind: 'checkbox',
       section: 'masters',
-      selectors: ['#if_applicable_mas', '[name="if_applicable_mas"]', '#if_applicable_4', '[name="if_applicable_4"]', '#mas_applicable', '[name="mas_applicable"]'],
+      selectors: ['#if_applicable_mas', '[name="if_applicable_mas"]', '#masters', '[name="masters"]', '#if_applicable_4', '[name="if_applicable_4"]', '#mas_applicable', '[name="mas_applicable"]'],
       labelPatterns: [/if\s*applicable/i]
     },
     mas_exam: {
@@ -1595,6 +1826,12 @@
       section: 'masters',
       selectors: ['#mas_exam', '[name="mas_exam"]', '#exam4', '[name="exam4"]'],
       labelPatterns: [/examination/i]
+    },
+    mas_exam_other: {
+      kind: 'text',
+      section: 'masters',
+      selectors: ['#other_exam4', '[name="other_exam4"]', '#mas_exam_other', '[name="mas_exam_other"]'],
+      labelPatterns: []
     },
     mas_subject: {
       kind: 'select',
@@ -1643,8 +1880,19 @@
       section: 'masters',
       selectors: ['#mas_duration', '[name="mas_duration"]', '#duration4', '[name="duration4"]', '#course_duration4', '[name="course_duration4"]'],
       labelPatterns: [/course\s*duration/i]
+    },
+    exam_centre: {
+      kind: 'select',
+      section: 'basic',
+      selectors: ['#exam_centre', '[name="exam_centre"]'],
+      labelPatterns: [/exam\s*cent(?:re|er)/i]
     }
   };
+
+  function isOtherChoice(val) {
+    const n = normalizeText(val);
+    return n === 'other' || n === 'others';
+  }
 
   async function fillYesNoWithDetails(toggleDescriptor, detailDescriptor, hasFlag, detailVal, stats) {
     const hasToggle = findFieldElement(toggleDescriptor);
@@ -1693,7 +1941,7 @@
     if (data[`${prefix}_board`]) {
       const boardEl = findFieldElement(boardDesc);
       const ok = selectOptionSmart(boardEl, data[`${prefix}_board`], stats);
-      if (ok && normalizeText(data[`${prefix}_board`]) === 'other' && data[`${prefix}_board_other`]) {
+      if (ok && isOtherChoice(data[`${prefix}_board`]) && data[`${prefix}_board_other`]) {
         const otherEl = await waitForVisibleAndEnabled(() => findFieldElement(boardOtherDesc));
         fillTextField(otherEl, data[`${prefix}_board_other`], stats);
       }
@@ -1721,7 +1969,7 @@
     if (data[`${prefix}_group`]) {
       const grpEl = await waitForSelectOptions(() => findFieldElement(groupDesc), data[`${prefix}_group`]);
       const ok = selectOptionSmart(grpEl, data[`${prefix}_group`], stats);
-      if (ok && normalizeText(data[`${prefix}_group`]) === 'other' && data[`${prefix}_group_other`]) {
+      if (ok && isOtherChoice(data[`${prefix}_group`]) && data[`${prefix}_group_other`]) {
         const otherGrpEl = await waitForVisibleAndEnabled(() => findFieldElement(groupOtherDesc));
         fillTextField(otherGrpEl, data[`${prefix}_group_other`], stats);
       }
@@ -1778,6 +2026,7 @@
   async function fillHigherEduBlock(prefix, applicableFlag, data, stats) {
     const checkDesc = FIELD_MAP[`${prefix}_applicable`];
     const examDesc = FIELD_MAP[`${prefix}_exam`];
+    const examOtherDesc = FIELD_MAP[`${prefix}_exam_other`];
     const subjDesc = FIELD_MAP[`${prefix}_subject`];
     const subjOtherDesc = FIELD_MAP[`${prefix}_subject_other`];
     const instDesc = FIELD_MAP[`${prefix}_institute`];
@@ -1788,16 +2037,20 @@
     const durDesc = FIELD_MAP[`${prefix}_duration`];
 
     const checkbox = findFieldElement(checkDesc);
-    if (!applicableFlag) {
+    const hasSavedExamData = Boolean(
+      data[`${prefix}_exam`] || data[`${prefix}_subject`] || data[`${prefix}_institute`]
+    );
+    if (!applicableFlag && (checkbox || !hasSavedExamData)) {
       return;
     }
 
     if (checkbox) {
       const sectionKey = prefix === 'gra' ? 'graduation' : 'masters';
       const eduScope = findSectionContainer(sectionKey);
+      const bpscIdx = prefix === 'gra' ? '3' : '4';
       const unlockSel = eduScope && eduScope !== document
         ? 'input, select, textarea'
-        : `#${prefix}_exam, #${prefix}_subject, #${prefix}_subject_other, #${prefix}_institute, #${prefix}_institute_other, #${prefix}_result_type, #${prefix}_result, #${prefix}_year, #${prefix}_duration`;
+        : `#${prefix}_exam, #${prefix}_subject, #${prefix}_subject_other, #${prefix}_institute, #${prefix}_institute_other, #${prefix}_result_type, #${prefix}_result, #${prefix}_year, #${prefix}_duration, #exam${bpscIdx}, #other_exam${bpscIdx}, #subject${bpscIdx}, #other_subject${bpscIdx}, #institute${bpscIdx}, #other_institute${bpscIdx}, #result${bpscIdx}, #result_gpa${bpscIdx}, #year${bpscIdx}, #duration${bpscIdx}`;
       await ensureApplicableCheckboxEnabled(
         checkbox,
         eduScope,
@@ -1815,14 +2068,18 @@
         initialExamEl && getValidOptionCount(initialExamEl) > 0
           ? initialExamEl
           : await waitForSelectOptions(() => findFieldElement(examDesc), data[`${prefix}_exam`]);
-      selectOptionSmart(examEl, data[`${prefix}_exam`], stats);
+      const ok = selectOptionSmart(examEl, data[`${prefix}_exam`], stats);
+      if (ok && isOtherChoice(data[`${prefix}_exam`]) && data[`${prefix}_exam_other`] && examOtherDesc) {
+        const otherExamEl = await waitForVisibleAndEnabled(() => findFieldElement(examOtherDesc));
+        fillTextField(otherExamEl, data[`${prefix}_exam_other`], stats);
+      }
     }
 
     // 2. Subject / Degree
     if (data[`${prefix}_subject`]) {
       const subjEl = await waitForSelectOptions(() => findFieldElement(subjDesc), data[`${prefix}_subject`]);
       const ok = selectOptionSmart(subjEl, data[`${prefix}_subject`], stats);
-      if (ok && normalizeText(data[`${prefix}_subject`]) === 'other' && data[`${prefix}_subject_other`]) {
+      if (ok && isOtherChoice(data[`${prefix}_subject`]) && data[`${prefix}_subject_other`]) {
         const otherSubjEl = await waitForVisibleAndEnabled(() => findFieldElement(subjOtherDesc));
         fillTextField(otherSubjEl, data[`${prefix}_subject_other`], stats);
       }
@@ -1832,7 +2089,7 @@
     if (data[`${prefix}_institute`]) {
       const instEl = findFieldElement(instDesc);
       const ok = selectOptionSmart(instEl, data[`${prefix}_institute`], stats);
-      if (ok && normalizeText(data[`${prefix}_institute`]) === 'other' && data[`${prefix}_institute_other`]) {
+      if (ok && isOtherChoice(data[`${prefix}_institute`]) && data[`${prefix}_institute_other`]) {
         const otherInstEl = await waitForVisibleAndEnabled(() => findFieldElement(instOtherDesc));
         fillTextField(otherInstEl, data[`${prefix}_institute_other`], stats);
       }
@@ -1874,7 +2131,8 @@
   }
 
   function fillDateControl(el, isoDate, stats) {
-    if (!el || !isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
+    const parsed = parseIsoDateParts(isoDate);
+    if (!el || !parsed) return false;
     if ((el.disabled || el.readOnly) && String(el.value || '').trim() !== '') {
       markFilled(el, stats);
       stats.filledCount++;
@@ -1882,7 +2140,7 @@
     }
     if (!isElementInteractive(el)) return false;
 
-    const valToSet = el.type === 'date' ? isoDate : formatDobForTextInput(isoDate, el);
+    const valToSet = el.type === 'date' ? parsed.iso : formatDobForTextInput(parsed.iso, el);
     setNativeValue(el, valToSet);
     dispatchFieldEvents(el, true);
     markFilled(el, stats);
@@ -2183,33 +2441,226 @@
       if (!isElementInteractive(el)) continue;
       if (isCaptchaField(el)) continue;
       const idOrName = ((el.id || '') + ' ' + (el.name || '')).toLowerCase();
-      // Never flag the final declaration checkbox ('agree') or buttons
-      if (el.type === 'checkbox' && idOrName.includes('agree')) continue;
+      // Never flag final declaration checkboxes ('agree' / BPSC 'info_yes') or buttons
+      if (el.type === 'checkbox' && (idOrName.includes('agree') || idOrName.includes('info_yes'))) continue;
       if (['submit', 'button', 'reset', 'hidden'].includes((el.type || '').toLowerCase())) continue;
 
-      const val = el.type === 'checkbox' ? (el.checked ? '1' : '') : String(el.value || '').trim();
-      if (!val) {
+      let isEmpty = false;
+      if (el.tagName === 'SELECT') {
+        const opts = Array.from(el.options || []);
+        const selectedOpt =
+          el.selectedIndex >= 0 && opts[el.selectedIndex]
+            ? opts[el.selectedIndex]
+            : opts.find((o) => o.selected) || null;
+        isEmpty = !selectedOpt || isPlaceholderOption(selectedOpt);
+      } else {
+        const val = el.type === 'checkbox' ? (el.checked ? '1' : '') : String(el.value || '').trim();
+        isEmpty = !val;
+      }
+      if (isEmpty) {
         markWarning(el);
         stats.mismatchedElements.add(el);
       }
     }
   }
 
-  async function autofillForm(profileData, profileName = '') {
+  async function fillBasicInfo(data, stats) {
+    fillTextField(findFieldElement(FIELD_MAP.name), data.name, stats);
+    fillTextField(findFieldElement(FIELD_MAP.name_bn), data.name_bn, stats);
+    fillTextField(findFieldElement(FIELD_MAP.father), data.father, stats);
+    fillTextField(findFieldElement(FIELD_MAP.father_bn), data.father_bn, stats);
+    fillTextField(findFieldElement(FIELD_MAP.mother), data.mother, stats);
+    fillTextField(findFieldElement(FIELD_MAP.mother_bn), data.mother_bn, stats);
+    fillTextField(findFieldElement(FIELD_MAP.bn_address), data.bn_address, stats);
+
+    fillDob(data.dob, stats);
+
+    fillSelectOrRadio(FIELD_MAP.nationality, data.nationality || 'Bangladeshi', stats);
+    fillSelectOrRadio(FIELD_MAP.religion, data.religion, stats);
+    fillSelectOrRadio(FIELD_MAP.gender, data.gender, stats);
+    fillSelectOrRadio(FIELD_MAP.ff_status, data.ff_status, stats);
+    fillSelectOrRadio(FIELD_MAP.ethnic_minority, data.ethnic_minority, stats);
+    fillSelectOrRadio(FIELD_MAP.physically_handicapped, data.physically_handicapped, stats);
+
+    await fillYesNoWithDetails(FIELD_MAP.nid_has, FIELD_MAP.nid_no, data.nid_has, data.nid_no, stats);
+    await fillYesNoWithDetails(FIELD_MAP.breg_has, FIELD_MAP.breg_no, data.breg_has, data.breg_no, stats);
+    await fillYesNoWithDetails(FIELD_MAP.passport_has, FIELD_MAP.passport_no, data.passport_has, data.passport_no, stats);
+
+    if (data.marital_status) {
+      const maritalOk = fillSelectOrRadio(FIELD_MAP.marital_status, data.marital_status, stats);
+      if (maritalOk && normalizeText(data.marital_status) === 'married' && data.spouse_name) {
+        const spouseEl = await waitForVisibleAndEnabled(() => findFieldElement(FIELD_MAP.spouse_name));
+        fillTextField(spouseEl, data.spouse_name, stats);
+      }
+    }
+
+    fillTextField(findFieldElement(FIELD_MAP.mobile), data.mobile, stats);
+    fillTextField(findFieldElement(FIELD_MAP.confirm_mobile), data.confirm_mobile || data.mobile, stats);
+    fillTextField(findFieldElement(FIELD_MAP.email), data.email, stats);
+
+    if (data.quota) {
+      const quotaOk = fillSelectOrRadio(FIELD_MAP.quota, data.quota, stats);
+      if (quotaOk && normalizeText(data.quota) !== 'not applicable' && data.quota_details) {
+        const quotaDetEl = await waitForVisibleAndEnabled(() => findFieldElement(FIELD_MAP.quota_details), 1200);
+        if (quotaDetEl && isElementInteractive(quotaDetEl)) {
+          fillTextField(quotaDetEl, data.quota_details, stats);
+        }
+      }
+    }
+
+    if (data.dep_status) {
+      fillSelectOrRadio(FIELD_MAP.dep_status, data.dep_status, stats);
+    }
+
+    if (data.exam_centre) {
+      selectOptionSmart(findFieldElement(FIELD_MAP.exam_centre), data.exam_centre, stats);
+    }
+  }
+
+  async function fillDistrictAndUpazila(distDesc, upazilaDesc, upazilaOtherDesc, districtVal, upazilaVal, upazilaOtherVal, stats) {
+    if (!districtVal) return;
+    const distOk = selectOptionSmart(findFieldElement(distDesc), districtVal, stats);
+    if (distOk && upazilaVal) {
+      const upazilaEl = await waitForSelectOptions(() => findFieldElement(upazilaDesc), upazilaVal);
+      const upaOk = selectOptionSmart(upazilaEl, upazilaVal, stats);
+      if (upaOk && isOtherChoice(upazilaVal) && upazilaOtherVal && upazilaOtherDesc) {
+        const otherEl = await waitForVisibleAndEnabled(() => findFieldElement(upazilaOtherDesc));
+        fillTextField(otherEl, upazilaOtherVal, stats);
+      }
+    }
+  }
+
+  async function fillAddressInfo(data, stats) {
+    fillTextField(findFieldElement(FIELD_MAP.present_careof), data.present_careof, stats);
+    fillTextField(findFieldElement(FIELD_MAP.present_village), data.present_village, stats);
+    await fillDistrictAndUpazila(
+      FIELD_MAP.present_district,
+      FIELD_MAP.present_upazila,
+      FIELD_MAP.present_upazila_other,
+      data.present_district,
+      data.present_upazila,
+      data.present_upazila_other,
+      stats
+    );
+    fillTextField(findFieldElement(FIELD_MAP.present_post), data.present_post, stats);
+    fillTextField(findFieldElement(FIELD_MAP.present_postcode), data.present_postcode, stats);
+
+    const sameCheckbox = findFieldElement(FIELD_MAP.same_as_present);
+    if (data.same_as_present) {
+      if (sameCheckbox) {
+        toggleCheckbox(sameCheckbox, true);
+        markFilled(sameCheckbox, stats);
+        stats.filledCount++;
+        await delay(250);
+      }
+
+      const permCareEl = findFieldElement(FIELD_MAP.permanent_careof);
+      if (permCareEl && isElementInteractive(permCareEl) && !String(permCareEl.value || '').trim()) {
+        fillTextField(permCareEl, data.present_careof, stats);
+        fillTextField(findFieldElement(FIELD_MAP.permanent_village), data.present_village, stats);
+        await fillDistrictAndUpazila(
+          FIELD_MAP.permanent_district,
+          FIELD_MAP.permanent_upazila,
+          FIELD_MAP.permanent_upazila_other,
+          data.present_district,
+          data.present_upazila,
+          data.present_upazila_other,
+          stats
+        );
+        fillTextField(findFieldElement(FIELD_MAP.permanent_post), data.present_post, stats);
+        fillTextField(findFieldElement(FIELD_MAP.permanent_postcode), data.present_postcode, stats);
+      } else if (data.present_upazila) {
+        const permUpazilaEl = findFieldElement(FIELD_MAP.permanent_upazila);
+        if (permUpazilaEl && isElementInteractive(permUpazilaEl) && !String(permUpazilaEl.value || '').trim()) {
+          const loadedUpazila = await waitForSelectOptions(
+            () => findFieldElement(FIELD_MAP.permanent_upazila),
+            data.present_upazila
+          );
+          if (loadedUpazila && isElementInteractive(loadedUpazila)) {
+            const upaOk = selectOptionSmart(loadedUpazila, data.present_upazila, stats);
+            if (upaOk && isOtherChoice(data.present_upazila) && data.present_upazila_other) {
+              const otherPermEl = await waitForVisibleAndEnabled(() => findFieldElement(FIELD_MAP.permanent_upazila_other));
+              fillTextField(otherPermEl, data.present_upazila_other, stats);
+            }
+          }
+        }
+      }
+      return;
+    }
+
+    if (sameCheckbox && sameCheckbox.checked) {
+      toggleCheckbox(sameCheckbox, false);
+      await delay(150);
+    }
+    fillTextField(findFieldElement(FIELD_MAP.permanent_careof), data.permanent_careof, stats);
+    fillTextField(findFieldElement(FIELD_MAP.permanent_village), data.permanent_village, stats);
+    await fillDistrictAndUpazila(
+      FIELD_MAP.permanent_district,
+      FIELD_MAP.permanent_upazila,
+      FIELD_MAP.permanent_upazila_other,
+      data.permanent_district,
+      data.permanent_upazila,
+      data.permanent_upazila_other,
+      stats
+    );
+    fillTextField(findFieldElement(FIELD_MAP.permanent_post), data.permanent_post, stats);
+    fillTextField(findFieldElement(FIELD_MAP.permanent_postcode), data.permanent_postcode, stats);
+  }
+
+  function presentAutofillSummary(stats) {
+    const warningCount = stats.mismatchedElements.size;
+    const missingJobData = Boolean(stats.missingJobProfileData);
+
+    if (stats.filledCount === 0) {
+      showToast(
+        'No Teletalk form fields found',
+        'Open the application form page and try again.',
+        'warn',
+        8000
+      );
+    } else if (missingJobData) {
+      showToast(
+        `Filled ${stats.filledCount} field(s)`,
+        '"If Applicable" is checked under Job Experiences, but this profile has no saved jobs. Add them in Options.',
+        'warn',
+        10500
+      );
+    } else if (warningCount > 0) {
+      showToast(
+        `Filled ${stats.filledCount} field(s)`,
+        `${warningCount} field(s) marked in yellow need review before submitting.`,
+        'warn',
+        10000
+      );
+    } else {
+      showToast(
+        `Filled ${stats.filledCount} field(s)`,
+        'Review all entries and type the Verification Code before submitting.',
+        'success',
+        9000
+      );
+    }
+
+    return { warningCount, missingJobData };
+  }
+
+  async function autofillForm(profileData, profileName = '', profileType = 'standard') {
     if (typeof window !== 'undefined' && window.__TJF_AUTOFILL_RUNNING__) {
       return {
         ok: false,
         busy: true,
-        error: 'Autofill is already in progress on this page.'
+        error: 'Autofill is already running on this page.'
       };
     }
     if (typeof window !== 'undefined') {
       window.__TJF_AUTOFILL_RUNNING__ = true;
     }
     sectionContainerCache.clear();
+    containerDomCache.clear();
 
     try {
       const data = profileData || {};
+      const isBpscProfile = String(profileType || '').trim().toLowerCase() === 'bpsc';
       const stats = {
         filledCount: 0,
         mismatchedElements: new Set(),
@@ -2219,182 +2670,28 @@
       clearPreviousHighlights();
       const label = profileName ? ` (${profileName})` : '';
 
-      // Step 1: Basic Information
-      showToast(`⏳ Step 1/4: Filling Basic Information${label}...`, 'Matching names, DOB, IDs, mobile & quota');
+      showToast(`Filling basic info${label}...`, 'Step 1 of 4: Personal details, DOB, IDs, contact');
+      await fillBasicInfo(data, stats);
 
-      fillTextField(findFieldElement(FIELD_MAP.name), data.name, stats);
-      fillTextField(findFieldElement(FIELD_MAP.name_bn), data.name_bn, stats);
-      fillTextField(findFieldElement(FIELD_MAP.father), data.father, stats);
-      fillTextField(findFieldElement(FIELD_MAP.father_bn), data.father_bn, stats);
-      fillTextField(findFieldElement(FIELD_MAP.mother), data.mother, stats);
-      fillTextField(findFieldElement(FIELD_MAP.mother_bn), data.mother_bn, stats);
+      showToast(`Filling addresses${label}...`, 'Step 2 of 4: Waiting for District and Upazila options');
+      await fillAddressInfo(data, stats);
 
-      fillDob(data.dob, stats);
-
-      fillSelectOrRadio(FIELD_MAP.nationality, data.nationality || 'Bangladeshi', stats);
-      fillSelectOrRadio(FIELD_MAP.religion, data.religion, stats);
-      fillSelectOrRadio(FIELD_MAP.gender, data.gender, stats);
-
-      await fillYesNoWithDetails(FIELD_MAP.nid_has, FIELD_MAP.nid_no, data.nid_has, data.nid_no, stats);
-      await fillYesNoWithDetails(FIELD_MAP.breg_has, FIELD_MAP.breg_no, data.breg_has, data.breg_no, stats);
-      await fillYesNoWithDetails(FIELD_MAP.passport_has, FIELD_MAP.passport_no, data.passport_has, data.passport_no, stats);
-
-      if (data.marital_status) {
-        const maritalOk = fillSelectOrRadio(FIELD_MAP.marital_status, data.marital_status, stats);
-        if (maritalOk && normalizeText(data.marital_status) === 'married' && data.spouse_name) {
-          const spouseEl = await waitForVisibleAndEnabled(() => findFieldElement(FIELD_MAP.spouse_name));
-          fillTextField(spouseEl, data.spouse_name, stats);
-        }
-      }
-
-      fillTextField(findFieldElement(FIELD_MAP.mobile), data.mobile, stats);
-      fillTextField(findFieldElement(FIELD_MAP.confirm_mobile), data.confirm_mobile || data.mobile, stats);
-      fillTextField(findFieldElement(FIELD_MAP.email), data.email, stats);
-
-      if (data.quota) {
-        const quotaOk = fillSelectOrRadio(FIELD_MAP.quota, data.quota, stats);
-        if (quotaOk && normalizeText(data.quota) !== 'not applicable' && data.quota_details) {
-          const quotaDetEl = await waitForVisibleAndEnabled(() => findFieldElement(FIELD_MAP.quota_details), 1200);
-          if (quotaDetEl && isElementInteractive(quotaDetEl)) {
-            fillTextField(quotaDetEl, data.quota_details, stats);
-          }
-        }
-      }
-
-      if (data.dep_status) {
-        fillSelectOrRadio(FIELD_MAP.dep_status, data.dep_status, stats);
-      }
-
-      // Step 2: Address Information
-      showToast(`⏳ Step 2/4: Filling Addresses & waiting for Upazilas${label}...`, 'Handling District -> Upazila/P.S. dropdowns');
-
-      fillTextField(findFieldElement(FIELD_MAP.present_careof), data.present_careof, stats);
-      fillTextField(findFieldElement(FIELD_MAP.present_village), data.present_village, stats);
-
-      if (data.present_district) {
-        const presDistEl = findFieldElement(FIELD_MAP.present_district);
-        const distOk = selectOptionSmart(presDistEl, data.present_district, stats);
-        if (distOk && data.present_upazila) {
-          const presUpazilaEl = await waitForSelectOptions(
-            () => findFieldElement(FIELD_MAP.present_upazila),
-            data.present_upazila
-          );
-          selectOptionSmart(presUpazilaEl, data.present_upazila, stats);
-        }
-      }
-
-      fillTextField(findFieldElement(FIELD_MAP.present_post), data.present_post, stats);
-      fillTextField(findFieldElement(FIELD_MAP.present_postcode), data.present_postcode, stats);
-
-      const sameCheckbox = findFieldElement(FIELD_MAP.same_as_present);
-      if (data.same_as_present) {
-        if (sameCheckbox) {
-          toggleCheckbox(sameCheckbox, true);
-          markFilled(sameCheckbox, stats);
-          stats.filledCount++;
-          await delay(250);
-        }
-
-        // If permanent fields remain editable & empty (portal lacks JS auto-copy), populate from present data
-        const permCareEl = findFieldElement(FIELD_MAP.permanent_careof);
-        if (permCareEl && isElementInteractive(permCareEl) && !String(permCareEl.value || '').trim()) {
-          fillTextField(permCareEl, data.present_careof, stats);
-          fillTextField(findFieldElement(FIELD_MAP.permanent_village), data.present_village, stats);
-          if (data.present_district) {
-            const permDistOk = selectOptionSmart(findFieldElement(FIELD_MAP.permanent_district), data.present_district, stats);
-            if (permDistOk && data.present_upazila) {
-              const permUpazilaEl = await waitForSelectOptions(
-                () => findFieldElement(FIELD_MAP.permanent_upazila),
-                data.present_upazila
-              );
-              selectOptionSmart(permUpazilaEl, data.present_upazila, stats);
-            }
-          }
-          fillTextField(findFieldElement(FIELD_MAP.permanent_post), data.present_post, stats);
-          fillTextField(findFieldElement(FIELD_MAP.permanent_postcode), data.present_postcode, stats);
-        } else if (data.present_upazila) {
-          // Handle portals where same_as_present sets permanent_district and AJAX-loads permanent_upazila
-          const permUpazilaEl = findFieldElement(FIELD_MAP.permanent_upazila);
-          if (permUpazilaEl && isElementInteractive(permUpazilaEl) && !String(permUpazilaEl.value || '').trim()) {
-            const loadedUpazila = await waitForSelectOptions(
-              () => findFieldElement(FIELD_MAP.permanent_upazila),
-              data.present_upazila
-            );
-            if (loadedUpazila && isElementInteractive(loadedUpazila)) {
-              selectOptionSmart(loadedUpazila, data.present_upazila, stats);
-            }
-          }
-        }
-      } else {
-        if (sameCheckbox && sameCheckbox.checked) {
-          toggleCheckbox(sameCheckbox, false);
-          await delay(150);
-        }
-        fillTextField(findFieldElement(FIELD_MAP.permanent_careof), data.permanent_careof, stats);
-        fillTextField(findFieldElement(FIELD_MAP.permanent_village), data.permanent_village, stats);
-        if (data.permanent_district) {
-          const permDistEl = findFieldElement(FIELD_MAP.permanent_district);
-          const distOk = selectOptionSmart(permDistEl, data.permanent_district, stats);
-          if (distOk && data.permanent_upazila) {
-            const permUpazilaEl = await waitForSelectOptions(
-              () => findFieldElement(FIELD_MAP.permanent_upazila),
-              data.permanent_upazila
-            );
-            selectOptionSmart(permUpazilaEl, data.permanent_upazila, stats);
-          }
-        }
-        fillTextField(findFieldElement(FIELD_MAP.permanent_post), data.permanent_post, stats);
-        fillTextField(findFieldElement(FIELD_MAP.permanent_postcode), data.permanent_postcode, stats);
-      }
-
-      // Step 3: Educational Qualifications
-      showToast(`⏳ Step 3/4: Filling Educational Qualifications${label}...`, 'Processing SSC, HSC, Graduation & Masters');
-
+      showToast(`Filling education${label}...`, 'Step 3 of 4: SSC, HSC, Graduation, Masters');
       await fillEduBlock('ssc', data, stats);
       await fillEduBlock('hsc', data, stats);
-      await fillHigherEduBlock('gra', Boolean(data.gra_applicable), data, stats);
+      await fillHigherEduBlock('gra', isBpscProfile || Boolean(data.gra_applicable), data, stats);
       await fillHigherEduBlock('mas', Boolean(data.mas_applicable), data, stats);
 
-      // Step 4: Job Experiences & Other Qualifications / Experiences
-      showToast(`⏳ Step 4/4: Filling Job & Other Experiences${label}...`, 'Processing work history & post-specific qualifications');
-
-      await fillJobExperiences(data, stats);
-      await fillOtherExperiences(data, stats);
-
-      // Highlight any empty required form inputs (excluding Captcha and declaration checkbox)
-      highlightMissingRequiredFields(stats);
-
-      const warningCount = stats.mismatchedElements.size;
-      const missingJobData = Boolean(stats.missingJobProfileData);
-      if (stats.filledCount === 0) {
-        showToast(
-          '⚠️ No Teletalk application fields detected',
-          'Open the full Teletalk application form page and try again.',
-          'warn',
-          8000
-        );
-      } else if (missingJobData) {
-        showToast(
-          `✅ Autofill Complete! Filled ${stats.filledCount} field(s).`,
-          '⚠️ "If Applicable" is checked in Job Experiences, but your profile has no Job Experience saved — open Extension Options to add it.',
-          'warn',
-          10500
-        );
-      } else if (warningCount > 0) {
-        showToast(
-          `✅ Autofill Complete! Filled ${stats.filledCount} field(s).`,
-          `⚠️ ${warningCount} field(s) highlighted in yellow (missing or unmatched info). Please review before submitting.`,
-          'info',
-          10000
-        );
+      if (!isBpscProfile) {
+        showToast(`Filling experience${label}...`, 'Step 4 of 4: Job history and other qualifications');
+        await fillJobExperiences(data, stats);
+        await fillOtherExperiences(data, stats);
       } else {
-        showToast(
-          `✅ Autofill Complete! Filled ${stats.filledCount} field(s).`,
-          'Please review all entries and enter the Verification Code before submitting.',
-          'info',
-          9000
-        );
+        showToast(`Finalizing BPSC fields${label}...`, 'Step 4 of 4: Reviewing Bangla fields and Exam Centre');
       }
+
+      highlightMissingRequiredFields(stats);
+      const { warningCount, missingJobData } = presentAutofillSummary(stats);
 
       return {
         ok: true,
@@ -2407,6 +2704,7 @@
         window.__TJF_AUTOFILL_RUNNING__ = false;
       }
       sectionContainerCache.clear();
+    containerDomCache.clear();
     }
   }
 
@@ -2429,20 +2727,19 @@
       const runAutofill =
         (typeof window !== 'undefined' && window.__TJF_ENGINE__ && window.__TJF_ENGINE__.autofillForm) ||
         autofillForm;
-      runAutofill(message.profile, message.profileName)
+      runAutofill(message.profile, message.profileName, message.profileType)
         .then((res) => sendResponse(res))
         .catch((err) => {
-          showToast('❌ Autofill encountered an error', err.message || 'Please review the page.', 'warn', 8000);
+          showToast('Autofill error', err.message || 'Please check the page and try again.', 'warn', 8000);
           sendResponse({ ok: false, error: err.message || 'Autofill error' });
         });
       return true;
     });
   }
 
-  // Expose internal engine for automated verification scripts & hot re-injection
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-      version: '1.2.0',
+      version: '1.3.1',
       autofillForm,
       findMatchingOption,
       selectOptionSmart,
@@ -2454,7 +2751,7 @@
     };
   } else if (typeof window !== 'undefined') {
     window.__TJF_ENGINE__ = {
-      version: '1.2.0',
+      version: '1.3.1',
       autofillForm,
       findMatchingOption,
       selectOptionSmart,

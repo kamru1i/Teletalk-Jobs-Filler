@@ -8,7 +8,7 @@
   const MAX_PROFILES = 50;
   const MAX_JOBS_PER_PROFILE = 20;
   const MAX_FIELD_LENGTH = 500;
-  const PBKDF2_ITERATIONS = 250000;
+  const PBKDF2_ITERATIONS = 600000;
 
   let writeQueue = Promise.resolve();
 
@@ -123,6 +123,12 @@
     if (!cryptoApi) {
       throw new Error('Web Crypto API is unavailable for backup decryption.');
     }
+    if (envelope.cipher && envelope.cipher !== 'AES-256-GCM') {
+      throw new Error('Unsupported backup encryption cipher.');
+    }
+    if (envelope.kdf && envelope.kdf !== 'PBKDF2-SHA256') {
+      throw new Error('Unsupported backup key-derivation algorithm.');
+    }
     const iter = Number(envelope.iterations);
     if (!Number.isInteger(iter) || iter < 10000 || iter > 2000000) {
       throw new Error('Encrypted backup has invalid key-derivation parameters.');
@@ -206,12 +212,27 @@
     return out;
   }
 
-  /**
-   * Canonical profile schema. ZERO hardcoded personal details.
-   * Stores human-readable labels so autofill works across both old PHP and modern Alljobs portals.
-   */
+  const PROFILE_TYPES = {
+    STANDARD: 'standard',
+    BPSC: 'bpsc'
+  };
+
+  function normalizeProfileType(rawType) {
+    return String(rawType || '').trim().toLowerCase() === PROFILE_TYPES.BPSC
+      ? PROFILE_TYPES.BPSC
+      : PROFILE_TYPES.STANDARD;
+  }
+
+  function getProfileTypeLabel(profileType) {
+    return normalizeProfileType(profileType) === PROFILE_TYPES.BPSC ? 'BPSC' : 'Normal';
+  }
+
+  function formatProfileOptionLabel(profile) {
+    const name = profile && profile.profileName ? profile.profileName : 'Profile';
+    return `${name} [${getProfileTypeLabel(profile && profile.profileType)}]`;
+  }
+
   const DEFAULT_PROFILE_DATA = {
-    // 1. Basic Information
     name: '',
     name_bn: '',
     father: '',
@@ -222,6 +243,9 @@
     nationality: 'Bangladeshi',
     religion: '',
     gender: '',
+    ff_status: 'Non Freedom Fighter',
+    ethnic_minority: 'No',
+    physically_handicapped: 'No',
     marital_status: '',
     spouse_name: '',
     nid_has: 'No',
@@ -242,6 +266,7 @@
     present_village: '',
     present_district: '',
     present_upazila: '',
+    present_upazila_other: '',
     present_post: '',
     present_postcode: '',
     same_as_present: false,
@@ -249,10 +274,11 @@
     permanent_village: '',
     permanent_district: '',
     permanent_upazila: '',
+    permanent_upazila_other: '',
     permanent_post: '',
     permanent_postcode: '',
 
-    // 3. Educational Qualifications — SSC / Equivalent
+    // 3. Educational Qualifications - SSC / Equivalent
     ssc_exam: '',
     ssc_board: '',
     ssc_board_other: '',
@@ -279,6 +305,7 @@
     // Graduation / Equivalent
     gra_applicable: false,
     gra_exam: '',
+    gra_exam_other: '',
     gra_subject: '',
     gra_subject_other: '',
     gra_institute: '',
@@ -291,6 +318,7 @@
     // Masters / Equivalent
     mas_applicable: false,
     mas_exam: '',
+    mas_exam_other: '',
     mas_subject: '',
     mas_subject_other: '',
     mas_institute: '',
@@ -300,10 +328,14 @@
     mas_year: '',
     mas_duration: '',
 
-    // 4. Job Experiences & Other Qualifications / Experiences
+    // 4. Job Experiences & Other Qualifications / Experiences (Normal)
     exp_applicable: false,
     job_experiences: [{ ...DEFAULT_JOB_EXPERIENCE_ITEM }],
-    other_computer_proficiency: 'Yes'
+    other_computer_proficiency: 'Yes',
+
+    // 5. BPSC Form-5A Additional Bangla Address & Exam Centre
+    bn_address: '',
+    exam_centre: ''
   };
 
   const BOOLEAN_KEYS = new Set([
@@ -313,8 +345,42 @@
     'exp_applicable'
   ]);
 
+  const STANDARD_ONLY_KEYS = new Set([
+    'religion',
+    'breg_has',
+    'breg_no',
+    'passport_has',
+    'passport_no',
+    'email',
+    'quota',
+    'quota_details',
+    'dep_status',
+    'ssc_board_other',
+    'ssc_group_other',
+    'hsc_board_other',
+    'hsc_group_other',
+    'exp_applicable',
+    'job_experiences',
+    'other_computer_proficiency'
+  ]);
+
+  const BPSC_ONLY_KEYS = new Set([
+    'ff_status',
+    'ethnic_minority',
+    'physically_handicapped',
+    'present_upazila_other',
+    'permanent_upazila_other',
+    'gra_exam_other',
+    'mas_exam_other',
+    'bn_address',
+    'exam_centre'
+  ]);
+
   const DEFAULT_BASELINE_VALUES = {
     nationality: 'Bangladeshi',
+    ff_status: 'Non Freedom Fighter',
+    ethnic_minority: 'No',
+    physically_handicapped: 'No',
     nid_has: 'No',
     breg_has: 'No',
     passport_has: 'No',
@@ -336,7 +402,8 @@
     return JOB_EXPERIENCE_STRING_KEYS.some((f) => String(job[f] || '').trim() !== '');
   }
 
-  function normalizeProfileData(raw) {
+  function normalizeProfileData(raw, profileType = PROFILE_TYPES.STANDARD) {
+    const type = normalizeProfileType(profileType);
     const source = raw && typeof raw === 'object' ? raw : {};
     const normalized = {};
     for (const key of Object.keys(DEFAULT_PROFILE_DATA)) {
@@ -371,7 +438,12 @@
       }
     }
 
-    // Legacy compatibility: normalize Yes/No flags if imported from older format
+    // BPSC Form-5A always includes Graduation Level without an "If Applicable" toggle
+    if (type === PROFILE_TYPES.BPSC && source.gra_applicable === undefined) {
+      normalized.gra_applicable = true;
+    }
+
+    // Normalize Yes/No flags
     if (normalized.nid_has !== 'Yes' && normalized.nid_has !== 'No') {
       normalized.nid_has = normalized.nid_no ? 'Yes' : 'No';
     }
@@ -381,22 +453,30 @@
     if (normalized.passport_has !== 'Yes' && normalized.passport_has !== 'No') {
       normalized.passport_has = normalized.passport_no ? 'Yes' : 'No';
     }
+    if (normalized.ethnic_minority !== 'Yes' && normalized.ethnic_minority !== 'No') {
+      normalized.ethnic_minority = 'No';
+    }
+    if (normalized.physically_handicapped !== 'Yes' && normalized.physically_handicapped !== 'No') {
+      normalized.physically_handicapped = 'No';
+    }
 
     return normalized;
   }
 
-  function createEmptyProfile(profileName = 'My Profile', seedData = null) {
+  function createEmptyProfile(profileName = 'My Profile', seedData = null, profileType = PROFILE_TYPES.STANDARD) {
+    const type = normalizeProfileType(profileType);
     return {
       id: generateId(),
       profileName: clampString(String(profileName || 'My Profile').trim(), 60) || 'My Profile',
+      profileType: type,
       updatedAt: new Date().toISOString(),
-      data: normalizeProfileData(seedData)
+      data: normalizeProfileData(seedData, type)
     };
   }
 
   function normalizeState(rawState) {
     if (!rawState || typeof rawState !== 'object' || !Array.isArray(rawState.profiles) || rawState.profiles.length === 0) {
-      const initial = createEmptyProfile('My Profile');
+      const initial = createEmptyProfile('My Profile', null, PROFILE_TYPES.STANDARD);
       return {
         version: BACKUP_VERSION,
         activeProfileId: initial.id,
@@ -419,6 +499,7 @@
       const profileName = typeof item.profileName === 'string' && item.profileName.trim()
         ? clampString(item.profileName.trim(), 60)
         : `Profile ${profiles.length + 1}`;
+      const profileType = normalizeProfileType(item.profileType);
       const updatedAt = typeof item.updatedAt === 'string' && item.updatedAt
         ? clampString(item.updatedAt, 40)
         : new Date().toISOString();
@@ -426,13 +507,14 @@
       profiles.push({
         id,
         profileName,
+        profileType,
         updatedAt,
-        data: normalizeProfileData(rawData)
+        data: normalizeProfileData(rawData, profileType)
       });
     }
 
     if (profiles.length === 0) {
-      const initial = createEmptyProfile('My Profile');
+      const initial = createEmptyProfile('My Profile', null, PROFILE_TYPES.STANDARD);
       return {
         version: BACKUP_VERSION,
         activeProfileId: initial.id,
@@ -536,14 +618,14 @@
     });
   }
 
-  async function createProfile(profileName, seedData = null) {
+  async function createProfile(profileName, seedData = null, profileType = PROFILE_TYPES.STANDARD) {
     return enqueueWrite(async () => {
       const state = normalizeState(await storageGet(STORAGE_KEY));
       if (state.profiles.length >= MAX_PROFILES) {
         throw new Error(`Maximum limit of ${MAX_PROFILES} profiles reached.`);
       }
       const cleanName = clampString(String(profileName || '').trim(), 60) || `Profile ${state.profiles.length + 1}`;
-      const newProfile = createEmptyProfile(cleanName, seedData);
+      const newProfile = createEmptyProfile(cleanName, seedData, profileType);
       state.profiles.push(newProfile);
       state.activeProfileId = newProfile.id;
       await saveStateInternal(state);
@@ -551,7 +633,7 @@
     });
   }
 
-  async function updateProfile(profileId, profileName, data) {
+  async function updateProfile(profileId, profileName, data, profileType) {
     return enqueueWrite(async () => {
       const state = normalizeState(await storageGet(STORAGE_KEY));
       const idx = state.profiles.findIndex((p) => p.id === profileId);
@@ -559,6 +641,7 @@
         throw new Error('Profile not found.');
       }
       const existing = state.profiles[idx];
+      const nextType = profileType !== undefined ? normalizeProfileType(profileType) : normalizeProfileType(existing.profileType);
       const cleanName = clampString(
         String(profileName !== undefined ? profileName : existing.profileName).trim(),
         60
@@ -566,8 +649,9 @@
       const updated = {
         id: existing.id,
         profileName: cleanName,
+        profileType: nextType,
         updatedAt: new Date().toISOString(),
-        data: normalizeProfileData(data !== undefined ? data : existing.data)
+        data: normalizeProfileData(data !== undefined ? data : existing.data, nextType)
       };
       state.profiles[idx] = updated;
       await saveStateInternal(state);
@@ -579,8 +663,13 @@
     return enqueueWrite(async () => {
       const state = normalizeState(await storageGet(STORAGE_KEY));
       if (state.profiles.length <= 1) {
-        // Reset single remaining profile back to blank default rather than leaving zero profiles
-        const reset = createEmptyProfile('My Profile');
+        const only = state.profiles[0];
+        const resetType = normalizeProfileType(only && only.profileType);
+        const reset = createEmptyProfile(
+          resetType === PROFILE_TYPES.BPSC ? 'My BPSC Profile' : 'My Profile',
+          null,
+          resetType
+        );
         const next = {
           version: BACKUP_VERSION,
           activeProfileId: reset.id,
@@ -605,11 +694,41 @@
     });
   }
 
-  function countFilledFields(data) {
-    const norm = normalizeProfileData(data);
+  const CONDITIONAL_OTHER_PARENTS = {
+    present_upazila_other: 'present_upazila',
+    permanent_upazila_other: 'permanent_upazila',
+    ssc_board_other: 'ssc_board',
+    ssc_group_other: 'ssc_group',
+    hsc_board_other: 'hsc_board',
+    hsc_group_other: 'hsc_group',
+    gra_exam_other: 'gra_exam',
+    gra_subject_other: 'gra_subject',
+    gra_institute_other: 'gra_institute',
+    mas_exam_other: 'mas_exam',
+    mas_subject_other: 'mas_subject',
+    mas_institute_other: 'mas_institute'
+  };
+
+  const CONDITIONAL_GPA_PARENTS = {
+    ssc_result: 'ssc_result_type',
+    hsc_result: 'hsc_result_type',
+    gra_result: 'gra_result_type',
+    mas_result: 'mas_result_type'
+  };
+
+  function isOtherSelection(val) {
+    const clean = String(val || '').trim().toLowerCase();
+    return clean === 'other' || clean === 'others';
+  }
+
+  function countFilledFields(data, profileType = PROFILE_TYPES.STANDARD) {
+    const type = normalizeProfileType(profileType);
+    const norm = normalizeProfileData(data, type);
     let count = 0;
     for (const key of Object.keys(DEFAULT_PROFILE_DATA)) {
       if (BOOLEAN_KEYS.has(key)) continue;
+      if (type === PROFILE_TYPES.STANDARD && BPSC_ONLY_KEYS.has(key)) continue;
+      if (type === PROFILE_TYPES.BPSC && STANDARD_ONLY_KEYS.has(key)) continue;
       if (key === 'job_experiences') {
         if (norm.exp_applicable && Array.isArray(norm.job_experiences)) {
           for (const job of norm.job_experiences) {
@@ -625,10 +744,15 @@
       if (key === 'breg_no' && norm.breg_has !== 'Yes') continue;
       if (key === 'passport_no' && norm.passport_has !== 'Yes') continue;
       if (key === 'quota_details' && (norm.quota === 'Not Applicable' || !norm.quota)) continue;
-      if (key.startsWith('gra_') && !norm.gra_applicable) continue;
+      if (key.startsWith('gra_') && type !== PROFILE_TYPES.BPSC && !norm.gra_applicable) continue;
       if (key.startsWith('mas_') && !norm.mas_applicable) continue;
       if (key === 'other_computer_proficiency' && norm.other_computer_proficiency === 'Skip') continue;
-      if (key.endsWith('_other') && !norm[key]) continue;
+      if (Object.prototype.hasOwnProperty.call(CONDITIONAL_OTHER_PARENTS, key)) {
+        if (!isOtherSelection(norm[CONDITIONAL_OTHER_PARENTS[key]])) continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(CONDITIONAL_GPA_PARENTS, key)) {
+        if (!/gpa/i.test(String(norm[CONDITIONAL_GPA_PARENTS[key]] || ''))) continue;
+      }
 
       const val = String(norm[key] || '').trim();
       if (val !== '') {
@@ -638,10 +762,14 @@
     return count;
   }
 
-  function hasMeaningfulData(data) {
-    const norm = normalizeProfileData(data);
+  function hasMeaningfulData(data, profileType = PROFILE_TYPES.STANDARD) {
+    const type = normalizeProfileType(profileType);
+    const norm = normalizeProfileData(data, type);
     for (const key of Object.keys(DEFAULT_PROFILE_DATA)) {
+      if (type === PROFILE_TYPES.STANDARD && BPSC_ONLY_KEYS.has(key)) continue;
+      if (type === PROFILE_TYPES.BPSC && STANDARD_ONLY_KEYS.has(key)) continue;
       if (BOOLEAN_KEYS.has(key)) {
+        if (type === PROFILE_TYPES.BPSC && key === 'gra_applicable') continue;
         if (norm[key] === true) return true;
         continue;
       }
@@ -693,6 +821,75 @@
     return str.length * 2;
   }
 
+  function buildBackupFilename(encrypted = false, date = new Date()) {
+    const dateStr = formatLocalDateIso(date);
+    const suffix = encrypted ? '-encrypted' : '';
+    return `teletalk-jobs-filler-backup-${dateStr}${suffix}.json`;
+  }
+
+  function downloadJsonFile(jsonText, filename) {
+    const blob = new Blob([jsonText], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function mapRawProfileEntry(raw, idx, keepUpdatedAt) {
+    const profileType = normalizeProfileType(raw.profileType);
+    return {
+      id: typeof raw.id === 'string' && raw.id.trim() ? clampString(raw.id.trim(), 64) : generateId(),
+      profileName: typeof raw.profileName === 'string' && raw.profileName.trim()
+        ? clampString(raw.profileName.trim(), 60)
+        : `Imported Profile ${idx + 1}`,
+      profileType,
+      updatedAt: keepUpdatedAt && typeof raw.updatedAt === 'string' && raw.updatedAt
+        ? clampString(raw.updatedAt, 40)
+        : new Date().toISOString(),
+      data: normalizeProfileData(raw.data && typeof raw.data === 'object' ? raw.data : raw, profileType)
+    };
+  }
+
+  function extractImportedProfiles(parsed, requestedMode) {
+    let mode = requestedMode;
+    let importedActiveId = null;
+    let importedProfiles = [];
+
+    if (Array.isArray(parsed.profiles)) {
+      if (parsed.profiles.length === 0) {
+        throw new Error('Backup file contains no profiles.');
+      }
+      importedProfiles = parsed.profiles
+        .filter((p) => p && typeof p === 'object')
+        .slice(0, MAX_PROFILES)
+        .map((p, idx) => mapRawProfileEntry(p, idx, true));
+      importedActiveId = typeof parsed.activeProfileId === 'string' ? clampString(parsed.activeProfileId, 64) : null;
+    } else if (Array.isArray(parsed)) {
+      importedProfiles = parsed
+        .filter((p) => p && typeof p === 'object')
+        .slice(0, MAX_PROFILES)
+        .map((p, idx) => mapRawProfileEntry(p, idx, false));
+    } else if (parsed.data && typeof parsed.data === 'object') {
+      importedProfiles = [createEmptyProfile(parsed.profileName || 'Imported Profile', parsed.data, parsed.profileType)];
+    } else {
+      const hasRecognizedKey = Object.keys(DEFAULT_PROFILE_DATA).some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
+      if (!hasRecognizedKey) {
+        throw new Error('This JSON file does not match the Teletalk Jobs Filler backup format.');
+      }
+      importedProfiles = [createEmptyProfile(parsed.profileName || 'Imported Profile', parsed, parsed.profileType)];
+      mode = 'append';
+    }
+
+    if (importedProfiles.length === 0) {
+      throw new Error('No valid profiles found in the backup file.');
+    }
+    return { importedProfiles, importedActiveId, mode };
+  }
+
   async function importBackupJson(jsonString, mode = 'replace', passphrase = '') {
     const rawStr = String(jsonString || '');
     if (getUtf8ByteSize(rawStr) > MAX_BACKUP_BYTES) {
@@ -703,7 +900,7 @@
     try {
       parsed = JSON.parse(rawStr);
     } catch (_err) {
-      throw new Error('Invalid JSON file. Please choose a valid Teletalk Jobs Filler backup (.json) file.');
+      throw new Error('Invalid JSON file. Choose a valid backup (.json) file.');
     }
 
     if (!parsed || typeof parsed !== 'object') {
@@ -713,7 +910,7 @@
     if (parsed.encrypted === true && typeof parsed.ciphertext === 'string') {
       const pass = String(passphrase || '');
       if (!pass) {
-        const err = new Error('This backup is password-protected. Please enter the decryption password.');
+        const err = new Error('This backup is password-protected. Enter the decryption password.');
         err.code = 'PASSWORD_REQUIRED';
         throw err;
       }
@@ -728,54 +925,10 @@
       }
     }
 
-    let importedProfiles = [];
-    let importedActiveId = null;
-
-    if (Array.isArray(parsed.profiles)) {
-      if (parsed.profiles.length === 0) {
-        throw new Error('Backup file contains no profiles.');
-      }
-      importedProfiles = parsed.profiles
-        .filter((p) => p && typeof p === 'object')
-        .slice(0, MAX_PROFILES)
-        .map((p, idx) => ({
-          id: typeof p.id === 'string' && p.id.trim() ? clampString(p.id.trim(), 64) : generateId(),
-          profileName: typeof p.profileName === 'string' && p.profileName.trim()
-            ? clampString(p.profileName.trim(), 60)
-            : `Imported Profile ${idx + 1}`,
-          updatedAt: typeof p.updatedAt === 'string' && p.updatedAt ? clampString(p.updatedAt, 40) : new Date().toISOString(),
-          data: normalizeProfileData(p.data && typeof p.data === 'object' ? p.data : p)
-        }));
-      importedActiveId = typeof parsed.activeProfileId === 'string' ? clampString(parsed.activeProfileId, 64) : null;
-    } else if (Array.isArray(parsed)) {
-      importedProfiles = parsed
-        .filter((p) => p && typeof p === 'object')
-        .slice(0, MAX_PROFILES)
-        .map((p, idx) => ({
-          id: typeof p.id === 'string' && p.id.trim() ? clampString(p.id.trim(), 64) : generateId(),
-          profileName: typeof p.profileName === 'string' && p.profileName.trim()
-            ? clampString(p.profileName.trim(), 60)
-            : `Imported Profile ${idx + 1}`,
-          updatedAt: new Date().toISOString(),
-          data: normalizeProfileData(p.data && typeof p.data === 'object' ? p.data : p)
-        }));
-    } else if (parsed.data && typeof parsed.data === 'object') {
-      importedProfiles = [createEmptyProfile(parsed.profileName || 'Imported Profile', parsed.data)];
-    } else {
-      const hasRecognizedKey = Object.keys(DEFAULT_PROFILE_DATA).some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
-      if (!hasRecognizedKey) {
-        throw new Error('This JSON file does not match the Teletalk Jobs Filler backup format.');
-      }
-      importedProfiles = [createEmptyProfile(parsed.profileName || 'Imported Profile', parsed)];
-      mode = 'append';
-    }
-
-    if (importedProfiles.length === 0) {
-      throw new Error('No valid profiles found in the backup file.');
-    }
+    const { importedProfiles, importedActiveId, mode: resolvedMode } = extractImportedProfiles(parsed, mode);
 
     return enqueueWrite(async () => {
-      if (mode === 'append') {
+      if (resolvedMode === 'append') {
         const current = normalizeState(await storageGet(STORAGE_KEY));
         const existingIds = new Set(current.profiles.map((p) => p.id));
         const slotsLeft = Math.max(0, MAX_PROFILES - current.profiles.length);
@@ -792,7 +945,11 @@
         }
         current.activeProfileId = toAppend[0].id;
         const saved = await saveStateInternal(current);
-        return { state: saved, importedCount: toAppend.length };
+        return {
+          state: saved,
+          importedCount: toAppend.length,
+          skippedCount: Math.max(0, importedProfiles.length - toAppend.length)
+        };
       }
 
       const saved = await saveStateInternal({
@@ -800,7 +957,7 @@
         activeProfileId: importedActiveId || importedProfiles[0].id,
         profiles: importedProfiles
       });
-      return { state: saved, importedCount: importedProfiles.length };
+      return { state: saved, importedCount: importedProfiles.length, skippedCount: 0 };
     });
   }
 
@@ -809,9 +966,15 @@
     MAX_BACKUP_BYTES,
     MAX_PROFILES,
     MAX_JOBS_PER_PROFILE,
+    PROFILE_TYPES,
     DEFAULT_PROFILE_DATA,
     DEFAULT_JOB_EXPERIENCE_ITEM,
+    normalizeProfileType,
+    getProfileTypeLabel,
+    formatProfileOptionLabel,
     formatLocalDateIso,
+    buildBackupFilename,
+    downloadJsonFile,
     isEncryptedBackupJson,
     normalizeJobExperienceItem,
     normalizeProfileData,

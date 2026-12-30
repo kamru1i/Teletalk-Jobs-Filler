@@ -10,20 +10,26 @@
     'permanent_careof', 'permanent_village', 'permanent_post'
   ]);
 
+  const isOtherOption = (v) => v === 'Other' || v === 'Others';
+
   const CONDITIONAL_SELECTS = [
     { selectId: 'marital_status', wrapId: 'wrap_spouse_name', check: (v) => v === 'Married' },
     { selectId: 'nid_has', wrapId: 'wrap_nid_no', check: (v) => v === 'Yes' },
     { selectId: 'breg_has', wrapId: 'wrap_breg_no', check: (v) => v === 'Yes' },
     { selectId: 'passport_has', wrapId: 'wrap_passport_no', check: (v) => v === 'Yes' },
     { selectId: 'quota', wrapId: 'wrap_quota_details', check: (v) => Boolean(v && v !== 'Not Applicable') },
-    { selectId: 'ssc_board', wrapId: 'wrap_ssc_board_other', check: (v) => v === 'Other' },
-    { selectId: 'ssc_group', wrapId: 'wrap_ssc_group_other', check: (v) => v === 'Other' },
-    { selectId: 'hsc_board', wrapId: 'wrap_hsc_board_other', check: (v) => v === 'Other' },
-    { selectId: 'hsc_group', wrapId: 'wrap_hsc_group_other', check: (v) => v === 'Other' },
-    { selectId: 'gra_subject', wrapId: 'wrap_gra_subject_other', check: (v) => v === 'Other' },
-    { selectId: 'gra_institute', wrapId: 'wrap_gra_institute_other', check: (v) => v === 'Other' },
-    { selectId: 'mas_subject', wrapId: 'wrap_mas_subject_other', check: (v) => v === 'Other' },
-    { selectId: 'mas_institute', wrapId: 'wrap_mas_institute_other', check: (v) => v === 'Other' },
+    { selectId: 'present_upazila', wrapId: 'wrap_present_upazila_other', check: isOtherOption, bpscOnly: true },
+    { selectId: 'permanent_upazila', wrapId: 'wrap_permanent_upazila_other', check: isOtherOption, bpscOnly: true },
+    { selectId: 'ssc_board', wrapId: 'wrap_ssc_board_other', check: isOtherOption, standardOnly: true },
+    { selectId: 'ssc_group', wrapId: 'wrap_ssc_group_other', check: isOtherOption, standardOnly: true },
+    { selectId: 'hsc_board', wrapId: 'wrap_hsc_board_other', check: isOtherOption, standardOnly: true },
+    { selectId: 'hsc_group', wrapId: 'wrap_hsc_group_other', check: isOtherOption, standardOnly: true },
+    { selectId: 'gra_exam', wrapId: 'wrap_gra_exam_other', check: isOtherOption, bpscOnly: true },
+    { selectId: 'gra_subject', wrapId: 'wrap_gra_subject_other', check: isOtherOption },
+    { selectId: 'gra_institute', wrapId: 'wrap_gra_institute_other', check: isOtherOption },
+    { selectId: 'mas_exam', wrapId: 'wrap_mas_exam_other', check: isOtherOption, bpscOnly: true },
+    { selectId: 'mas_subject', wrapId: 'wrap_mas_subject_other', check: isOtherOption },
+    { selectId: 'mas_institute', wrapId: 'wrap_mas_institute_other', check: isOtherOption },
     { selectId: 'ssc_result_type', wrapId: 'wrap_ssc_result', check: isGpaResultType },
     { selectId: 'hsc_result_type', wrapId: 'wrap_hsc_result', check: isGpaResultType },
     { selectId: 'gra_result_type', wrapId: 'wrap_gra_result', check: isGpaResultType },
@@ -35,23 +41,26 @@
     'permanent_village',
     'permanent_district',
     'permanent_upazila',
+    'permanent_upazila_other',
     'permanent_post',
     'permanent_postcode'
   ];
 
   const GRA_FIELD_IDS = [
-    'gra_exam', 'gra_subject', 'gra_subject_other', 'gra_institute',
+    'gra_exam', 'gra_exam_other', 'gra_subject', 'gra_subject_other', 'gra_institute',
     'gra_institute_other', 'gra_result_type', 'gra_result', 'gra_year', 'gra_duration'
   ];
 
   const MAS_FIELD_IDS = [
-    'mas_exam', 'mas_subject', 'mas_subject_other', 'mas_institute',
+    'mas_exam', 'mas_exam_other', 'mas_subject', 'mas_subject_other', 'mas_institute',
     'mas_institute_other', 'mas_result_type', 'mas_result', 'mas_year', 'mas_duration'
   ];
 
   const els = {
     profileForm: document.getElementById('profileForm'),
+    formSheetLegend: document.getElementById('formSheetLegend'),
     profileSelect: document.getElementById('profileSelect'),
+    profileTypeBadge: document.getElementById('profileTypeBadge'),
     profileStats: document.getElementById('profileStats'),
     unsavedBadge: document.getElementById('unsavedBadge'),
     toast: document.getElementById('toast'),
@@ -70,10 +79,23 @@
     modalBackdrop: document.getElementById('modalBackdrop'),
     modalTitle: document.getElementById('modalTitle'),
     modalDesc: document.getElementById('modalDesc'),
+    modalTypePicker: document.getElementById('modalTypePicker'),
     modalInput: document.getElementById('modalInput'),
     btnModalCancel: document.getElementById('btnModalCancel'),
     btnModalSecondary: document.getElementById('btnModalSecondary'),
     btnModalConfirm: document.getElementById('btnModalConfirm'),
+    rowName: document.getElementById('rowName'),
+    rowNameBn: document.getElementById('rowNameBn'),
+    rowFather: document.getElementById('rowFather'),
+    rowFatherBn: document.getElementById('rowFatherBn'),
+    rowMother: document.getElementById('rowMother'),
+    rowMotherBn: document.getElementById('rowMotherBn'),
+    rowMarital: document.getElementById('rowMarital'),
+    rowMobile: document.getElementById('rowMobile'),
+    rowConfirmMobile: document.getElementById('rowConfirmMobile'),
+    bpscMobileRows: document.getElementById('bpscMobileRows'),
+    bpscBanglaRows: document.getElementById('bpscBanglaRows'),
+    rowBnAddress: document.getElementById('rowBnAddress'),
     dob: document.getElementById('dob'),
     dobPreview: document.getElementById('dobPreview'),
     mobile: document.getElementById('mobile'),
@@ -94,12 +116,17 @@
   };
 
   let currentState = null;
+  let activeProfileType = Storage.PROFILE_TYPES.STANDARD;
+  let currentTabKey = 'all';
   let isDirty = false;
   let toastTimer = null;
   let autoSaveTimer = null;
   let activeSaveEpoch = 0;
   let modalResolve = null;
+  let modalAutoNameTracker = '';
+  let lastFocusedBeforeModal = null;
   let lastAutoMobile = '';
+  let isApplyingLocalWrite = false;
 
   function cancelPendingAutoSave() {
     activeSaveEpoch++;
@@ -172,46 +199,113 @@
     populateSelectElement(document.getElementById(selectId), items, selectedValue, placeholder);
   }
 
+  function applyProfileTypeDropdowns(profileType) {
+    const isBpsc = Storage.normalizeProfileType(profileType) === Storage.PROFILE_TYPES.BPSC;
+
+    populateSelect('marital_status', isBpsc ? TD.BPSC_MARITAL_STATUSES : TD.MARITAL_STATUSES);
+    populateSelect('ssc_exam', isBpsc ? TD.BPSC_SSC_EXAMS : TD.SSC_EXAMS);
+    populateSelect('ssc_board', isBpsc ? TD.BPSC_BOARDS : TD.SSC_BOARDS);
+    populateSelect('ssc_result_type', isBpsc ? TD.BPSC_SSC_RESULT_TYPES : TD.SSC_RESULT_TYPES);
+    populateSelect('ssc_group', isBpsc ? TD.BPSC_SSC_GROUPS : TD.SSC_GROUPS);
+
+    populateSelect('hsc_exam', isBpsc ? TD.BPSC_HSC_EXAMS : TD.HSC_EXAMS);
+    populateSelect('hsc_board', isBpsc ? TD.BPSC_BOARDS : TD.HSC_BOARDS);
+    populateSelect('hsc_result_type', isBpsc ? TD.BPSC_HSC_RESULT_TYPES : TD.HSC_RESULT_TYPES);
+    populateSelect('hsc_group', TD.HSC_GROUPS);
+
+    populateSelect('gra_exam', isBpsc ? TD.BPSC_GRA_EXAMS : TD.GRA_EXAMS);
+    populateSelect('gra_subject', isBpsc ? TD.BPSC_GRA_SUBJECTS : TD.GRA_SUBJECTS);
+    populateSelect('gra_institute', isBpsc ? TD.BPSC_UNIVERSITIES : TD.UNIVERSITIES);
+    populateSelect('gra_result_type', isBpsc ? TD.BPSC_GRA_RESULT_TYPES : TD.GRA_RESULT_TYPES);
+    populateSelect('gra_duration', isBpsc ? TD.BPSC_GRA_DURATIONS : TD.GRA_DURATIONS);
+
+    populateSelect('mas_exam', isBpsc ? TD.BPSC_MAS_EXAMS : TD.MAS_EXAMS);
+    populateSelect('mas_subject', isBpsc ? TD.BPSC_MAS_SUBJECTS : TD.MAS_SUBJECTS);
+    populateSelect('mas_institute', isBpsc ? TD.BPSC_UNIVERSITIES : TD.UNIVERSITIES);
+    populateSelect('mas_result_type', isBpsc ? TD.BPSC_MAS_RESULT_TYPES : TD.MAS_RESULT_TYPES);
+    populateSelect('mas_duration', isBpsc ? TD.BPSC_MAS_DURATIONS : TD.MAS_DURATIONS);
+  }
+
+  function applyProfileTypeLayout(profileType) {
+    const type = Storage.normalizeProfileType(profileType);
+    const isBpsc = type === Storage.PROFILE_TYPES.BPSC;
+    activeProfileType = type;
+
+    document.body.classList.toggle('mode-bpsc', isBpsc);
+    if (els.profileForm) {
+      els.profileForm.dataset.profileType = type;
+    }
+    if (els.formSheetLegend) {
+      els.formSheetLegend.textContent = isBpsc
+        ? 'Application Form for Non-Cadre Examination [BPSC Form - 5A]'
+        : 'Application Form';
+    }
+    if (els.profileTypeBadge) {
+      els.profileTypeBadge.textContent = Storage.getProfileTypeLabel(type);
+      els.profileTypeBadge.className = isBpsc ? 'type-pill type-bpsc' : 'type-pill type-standard';
+    }
+
+    const lblNameBn = els.rowNameBn && els.rowNameBn.querySelector('label');
+    const lblFatherBn = els.rowFatherBn && els.rowFatherBn.querySelector('label');
+    const lblMotherBn = els.rowMotherBn && els.rowMotherBn.querySelector('label');
+
+    if (isBpsc) {
+      if (els.bpscBanglaRows && els.rowBnAddress) {
+        els.bpscBanglaRows.insertBefore(els.rowNameBn, els.rowBnAddress);
+        els.bpscBanglaRows.insertBefore(els.rowMotherBn, els.rowBnAddress);
+        els.bpscBanglaRows.insertBefore(els.rowFatherBn, els.rowBnAddress);
+      }
+      if (els.bpscMobileRows) {
+        els.bpscMobileRows.appendChild(els.rowMobile);
+        els.bpscMobileRows.appendChild(els.rowConfirmMobile);
+      }
+      if (lblNameBn) lblNameBn.textContent = 'প্রার্থীর নাম';
+      if (lblMotherBn) lblMotherBn.textContent = 'মাতার নাম';
+      if (lblFatherBn) lblFatherBn.textContent = 'পিতার নাম';
+    } else {
+      if (els.rowName && els.rowNameBn) els.rowName.insertAdjacentElement('afterend', els.rowNameBn);
+      if (els.rowFather && els.rowFatherBn) els.rowFather.insertAdjacentElement('afterend', els.rowFatherBn);
+      if (els.rowMother && els.rowMotherBn) els.rowMother.insertAdjacentElement('afterend', els.rowMotherBn);
+      if (els.rowMarital && els.rowMobile && els.rowConfirmMobile) {
+        els.rowMarital.insertAdjacentElement('afterend', els.rowMobile);
+        els.rowMobile.insertAdjacentElement('afterend', els.rowConfirmMobile);
+      }
+      if (lblNameBn) lblNameBn.textContent = 'আবেদনকারীর নাম (বাংলায়)';
+      if (lblFatherBn) lblFatherBn.textContent = 'পিতার নাম (বাংলায়)';
+      if (lblMotherBn) lblMotherBn.textContent = 'মাতার নাম (বাংলায়)';
+    }
+
+    applyProfileTypeDropdowns(type);
+
+    if ((isBpsc && currentTabKey === 'experience') || (!isBpsc && currentTabKey === 'bpsc-extra')) {
+      switchTab('all');
+    }
+  }
+
   function initializeStaticDropdowns() {
     populateSelect('religion', TD.RELIGIONS);
     populateSelect('gender', TD.GENDERS);
-    populateSelect('marital_status', TD.MARITAL_STATUSES);
+    populateSelect('ff_status', TD.BPSC_FF_STATUSES, 'Non Freedom Fighter');
+    populateSelect('ethnic_minority', TD.YES_NO, 'No', null);
+    populateSelect('physically_handicapped', TD.YES_NO, 'No', null);
     populateSelect('nid_has', TD.YES_NO, 'No', null);
     populateSelect('breg_has', TD.YES_NO, 'No', null);
     populateSelect('passport_has', TD.YES_NO, 'No', null);
     populateSelect('quota', TD.QUOTAS, 'Not Applicable');
     populateSelect('dep_status', TD.DEP_STATUSES, 'Not Applicable');
+    populateSelect('exam_centre', TD.BPSC_EXAM_CENTRES);
 
     populateSelect('present_district', TD.DISTRICTS);
     populateSelect('permanent_district', TD.DISTRICTS);
     populateSelect('present_upazila', [], '', 'Select District First');
     populateSelect('permanent_upazila', [], '', 'Select District First');
 
-    populateSelect('ssc_exam', TD.SSC_EXAMS);
-    populateSelect('ssc_board', TD.SSC_BOARDS);
-    populateSelect('ssc_result_type', TD.SSC_RESULT_TYPES);
-    populateSelect('ssc_group', TD.SSC_GROUPS);
     populateSelect('ssc_year', TD.PASSING_YEARS);
-
-    populateSelect('hsc_exam', TD.HSC_EXAMS);
-    populateSelect('hsc_board', TD.HSC_BOARDS);
-    populateSelect('hsc_result_type', TD.HSC_RESULT_TYPES);
-    populateSelect('hsc_group', TD.HSC_GROUPS);
     populateSelect('hsc_year', TD.PASSING_YEARS);
-
-    populateSelect('gra_exam', TD.GRA_EXAMS);
-    populateSelect('gra_subject', TD.GRA_SUBJECTS);
-    populateSelect('gra_institute', TD.UNIVERSITIES);
-    populateSelect('gra_result_type', TD.GRA_RESULT_TYPES);
     populateSelect('gra_year', TD.PASSING_YEARS);
-    populateSelect('gra_duration', TD.GRA_DURATIONS);
-
-    populateSelect('mas_exam', TD.MAS_EXAMS);
-    populateSelect('mas_subject', TD.MAS_SUBJECTS);
-    populateSelect('mas_institute', TD.UNIVERSITIES);
-    populateSelect('mas_result_type', TD.MAS_RESULT_TYPES);
     populateSelect('mas_year', TD.PASSING_YEARS);
-    populateSelect('mas_duration', TD.MAS_DURATIONS);
+
+    applyProfileTypeDropdowns(Storage.PROFILE_TYPES.STANDARD);
 
     populateSelect(
       'other_computer_proficiency',
@@ -283,70 +377,21 @@
     });
   }
 
-  function createJobExperienceCard(job, index, totalCount) {
-    const norm = Storage.normalizeJobExperienceItem(job);
-    const card = document.createElement('div');
-    card.className = 'job-exp-item';
-    card.dataset.jobIndex = String(index);
+  function makeJobTextInput(index, fieldKey, value, { maxLength, placeholder }) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = `job_${index}_${fieldKey}`;
+    input.className = 'form-control';
+    input.maxLength = maxLength;
+    input.placeholder = placeholder;
+    input.dataset.jobField = fieldKey;
+    input.value = value;
+    return input;
+  }
 
-    const badge = document.createElement('span');
-    badge.className = 'job-sl-badge';
-    badge.textContent = String(index + 1);
-    card.appendChild(badge);
-
-    if (totalCount > 1) {
-      const topbar = document.createElement('div');
-      topbar.className = 'job-item-topbar';
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'tt-remove-job-btn';
-      removeBtn.textContent = '✕ Remove';
-      removeBtn.addEventListener('click', () => {
-        const jobs = collectJobExperiences();
-        jobs.splice(index, 1);
-        renderJobExperiences(jobs);
-        refreshConditionalVisibility();
-        setDirty(true);
-        scheduleAutoSave();
-      });
-      topbar.appendChild(removeBtn);
-      card.appendChild(topbar);
-    }
-
-    const twoCol = document.createElement('div');
-    twoCol.className = 'tt-two-col';
-
-    // Left column (Employed on, Designation/Post, Length of Service)
-    const leftCol = document.createElement('div');
-    leftCol.className = 'tt-compact-rows';
-
-    const empSelect = document.createElement('select');
-    empSelect.id = `job_${index}_employment_type`;
-    empSelect.className = 'form-control';
-    empSelect.dataset.jobField = 'employment_type';
-    populateSelectElement(empSelect, TD.EMPLOYMENT_TYPES, norm.employment_type, 'Select');
-    leftCol.appendChild(buildJobFormGroup('Employed on', empSelect));
-
-    const desInput = document.createElement('input');
-    desInput.type = 'text';
-    desInput.id = `job_${index}_designation`;
-    desInput.className = 'form-control';
-    desInput.maxLength = 50;
-    desInput.placeholder = 'e.g. IT Officer / Assistant Manager';
-    desInput.dataset.jobField = 'designation';
-    desInput.value = norm.designation;
-    leftCol.appendChild(buildJobFormGroup('Designation/Post', desInput));
-
-    const serviceRow = document.createElement('div');
-    serviceRow.className = 'tt-form-row';
-    const serviceLabel = document.createElement('label');
-    serviceLabel.className = 'tt-label';
-    serviceLabel.textContent = 'Length of Service';
-    const serviceCol = document.createElement('div');
-    serviceCol.className = 'tt-control-col';
-
-    const serviceDates = document.createElement('div');
-    serviceDates.className = 'tt-service-dates';
+  function buildServiceDatesRow(index, norm) {
+    const row = document.createElement('div');
+    row.className = 'tt-form-row';
 
     const startInput = document.createElement('input');
     startInput.type = 'date';
@@ -354,14 +399,15 @@
     startInput.className = 'form-control tt-date-input';
     startInput.dataset.jobField = 'job_start_date';
     startInput.value = norm.job_start_date;
-    serviceLabel.htmlFor = startInput.id;
+
+    const label = document.createElement('label');
+    label.className = 'tt-label';
+    label.textContent = 'Length of Service';
+    label.htmlFor = startInput.id;
 
     const toSpan = document.createElement('span');
     toSpan.className = 'tt-date-to';
     toSpan.textContent = 'to';
-
-    const endWrap = document.createElement('div');
-    endWrap.className = 'tt-end-wrap';
 
     const endInput = document.createElement('input');
     endInput.type = 'date';
@@ -370,70 +416,42 @@
     endInput.dataset.jobField = 'job_end_date';
     endInput.value = norm.job_end_date;
 
-    const cwLabel = document.createElement('label');
-    cwLabel.className = 'tt-curr-work';
     const cwCheck = document.createElement('input');
     cwCheck.type = 'checkbox';
     cwCheck.id = `job_${index}_currently_working`;
     cwCheck.dataset.jobField = 'currently_working';
     cwCheck.checked = norm.currently_working;
     cwCheck.addEventListener('change', refreshConditionalVisibility);
+
+    const cwLabel = document.createElement('label');
+    cwLabel.className = 'tt-curr-work';
     cwLabel.htmlFor = cwCheck.id;
     const cwText = document.createElement('span');
     cwText.textContent = 'CurrentlyWorking';
     cwLabel.appendChild(cwCheck);
     cwLabel.appendChild(cwText);
 
+    const endWrap = document.createElement('div');
+    endWrap.className = 'tt-end-wrap';
     endWrap.appendChild(endInput);
     endWrap.appendChild(cwLabel);
 
-    serviceDates.appendChild(startInput);
-    serviceDates.appendChild(toSpan);
-    serviceDates.appendChild(endWrap);
-    serviceCol.appendChild(serviceDates);
-    serviceRow.appendChild(serviceLabel);
-    serviceRow.appendChild(serviceCol);
-    leftCol.appendChild(serviceRow);
+    const datesGrid = document.createElement('div');
+    datesGrid.className = 'tt-service-dates';
+    datesGrid.appendChild(startInput);
+    datesGrid.appendChild(toSpan);
+    datesGrid.appendChild(endWrap);
 
-    // Right column (Organization, Address, Last Salary)
-    const rightCol = document.createElement('div');
-    rightCol.className = 'tt-compact-rows';
+    const col = document.createElement('div');
+    col.className = 'tt-control-col';
+    col.appendChild(datesGrid);
 
-    const orgInput = document.createElement('input');
-    orgInput.type = 'text';
-    orgInput.id = `job_${index}_organization`;
-    orgInput.className = 'form-control';
-    orgInput.maxLength = 100;
-    orgInput.placeholder = 'Company / Organization Name';
-    orgInput.dataset.jobField = 'organization';
-    orgInput.value = norm.organization;
-    rightCol.appendChild(buildJobFormGroup('Organization', orgInput));
+    row.appendChild(label);
+    row.appendChild(col);
+    return row;
+  }
 
-    const addrInput = document.createElement('input');
-    addrInput.type = 'text';
-    addrInput.id = `job_${index}_office_address`;
-    addrInput.className = 'form-control';
-    addrInput.maxLength = 100;
-    addrInput.placeholder = 'Office Street, Road, Area, District';
-    addrInput.dataset.jobField = 'office_address';
-    addrInput.value = norm.office_address;
-    rightCol.appendChild(buildJobFormGroup('Address', addrInput));
-
-    const salaryInput = document.createElement('input');
-    salaryInput.type = 'text';
-    salaryInput.id = `job_${index}_last_salary`;
-    salaryInput.className = 'form-control';
-    salaryInput.maxLength = 30;
-    salaryInput.placeholder = 'Optional';
-    salaryInput.dataset.jobField = 'last_salary';
-    salaryInput.value = norm.last_salary;
-    rightCol.appendChild(buildJobFormGroup('Last Salary', salaryInput));
-
-    twoCol.appendChild(leftCol);
-    twoCol.appendChild(rightCol);
-    card.appendChild(twoCol);
-
-    // Bottom full-width Job Description row
+  function buildJobDescriptionRow(index, norm) {
     const descRow = document.createElement('div');
     descRow.className = 'tt-desc-row';
 
@@ -442,7 +460,7 @@
     descTextarea.className = 'form-control';
     descTextarea.rows = 3;
     descTextarea.maxLength = 300;
-    descTextarea.placeholder = 'Short summary of duties and responsibilities (max 300 characters)';
+    descTextarea.placeholder = 'Summary of duties and responsibilities (max 300 characters)';
     descTextarea.dataset.jobField = 'job_description';
     descTextarea.value = norm.job_description;
 
@@ -463,7 +481,89 @@
     descField.appendChild(counter);
 
     descRow.appendChild(descField);
-    card.appendChild(descRow);
+    return descRow;
+  }
+
+  function createJobExperienceCard(job, index, totalCount) {
+    const norm = Storage.normalizeJobExperienceItem(job);
+    const card = document.createElement('div');
+    card.className = 'job-exp-item';
+    card.dataset.jobIndex = String(index);
+
+    const badge = document.createElement('span');
+    badge.className = 'job-sl-badge';
+    badge.textContent = String(index + 1);
+    card.appendChild(badge);
+
+    if (totalCount > 1) {
+      const topbar = document.createElement('div');
+      topbar.className = 'job-item-topbar';
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'tt-remove-job-btn';
+      removeBtn.textContent = 'Remove';
+      removeBtn.addEventListener('click', () => {
+        const jobs = collectJobExperiences();
+        jobs.splice(index, 1);
+        renderJobExperiences(jobs);
+        refreshConditionalVisibility();
+        setDirty(true);
+        scheduleAutoSave();
+      });
+      topbar.appendChild(removeBtn);
+      card.appendChild(topbar);
+    }
+
+    const twoCol = document.createElement('div');
+    twoCol.className = 'tt-two-col';
+
+    const leftCol = document.createElement('div');
+    leftCol.className = 'tt-compact-rows';
+
+    const empSelect = document.createElement('select');
+    empSelect.id = `job_${index}_employment_type`;
+    empSelect.className = 'form-control';
+    empSelect.dataset.jobField = 'employment_type';
+    populateSelectElement(empSelect, TD.EMPLOYMENT_TYPES, norm.employment_type, 'Select');
+    leftCol.appendChild(buildJobFormGroup('Employed on', empSelect));
+
+    leftCol.appendChild(buildJobFormGroup(
+      'Designation/Post',
+      makeJobTextInput(index, 'designation', norm.designation, {
+        maxLength: 50,
+        placeholder: 'e.g. IT Officer / Assistant Manager'
+      })
+    ));
+    leftCol.appendChild(buildServiceDatesRow(index, norm));
+
+    const rightCol = document.createElement('div');
+    rightCol.className = 'tt-compact-rows';
+    rightCol.appendChild(buildJobFormGroup(
+      'Organization',
+      makeJobTextInput(index, 'organization', norm.organization, {
+        maxLength: 100,
+        placeholder: 'Company / Organization Name'
+      })
+    ));
+    rightCol.appendChild(buildJobFormGroup(
+      'Address',
+      makeJobTextInput(index, 'office_address', norm.office_address, {
+        maxLength: 100,
+        placeholder: 'Street, Road, Area, District'
+      })
+    ));
+    rightCol.appendChild(buildJobFormGroup(
+      'Last Salary',
+      makeJobTextInput(index, 'last_salary', norm.last_salary, {
+        maxLength: 30,
+        placeholder: 'Optional'
+      })
+    ));
+
+    twoCol.appendChild(leftCol);
+    twoCol.appendChild(rightCol);
+    card.appendChild(twoCol);
+    card.appendChild(buildJobDescriptionRow(index, norm));
 
     return card;
   }
@@ -484,7 +584,11 @@
   function updateUpazilaDropdown(districtSelectId, upazilaSelectId, selectedUpazila = '') {
     const distEl = document.getElementById(districtSelectId);
     const distName = distEl ? distEl.value : '';
-    const list = distName && TD.UPAZILAS_BY_DISTRICT[distName] ? TD.UPAZILAS_BY_DISTRICT[distName] : [];
+    const baseList = distName && TD.UPAZILAS_BY_DISTRICT[distName] ? TD.UPAZILAS_BY_DISTRICT[distName] : [];
+    const list =
+      activeProfileType === Storage.PROFILE_TYPES.BPSC && baseList.length > 0 && !baseList.includes('Others')
+        ? [...baseList, 'Others']
+        : baseList;
     const placeholder = distName ? 'Select Upazila/P.S.' : 'Select District First';
     populateSelect(upazilaSelectId, list, selectedUpazila, placeholder);
   }
@@ -492,14 +596,14 @@
   function updateDobPreview() {
     const val = els.dob.value;
     if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      els.dobPreview.textContent = 'Auto-converts to MM/DD/YYYY, YYYY-MM-DD, or Day/Month/Year dropdowns.';
+      els.dobPreview.textContent = 'Format: MM/DD/YYYY, YYYY-MM-DD, or Day/Month/Year.';
       els.dobPreview.className = 'field-hint';
       return;
     }
     const [yyyy, mm, dd] = val.split('-');
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const monthLabel = months[parseInt(mm, 10) - 1] || mm;
-    els.dobPreview.textContent = `Formatted: ${dd} ${monthLabel} ${yyyy} (MM/DD/YYYY: ${mm}/${dd}/${yyyy})`;
+    els.dobPreview.textContent = `Preview: ${dd} ${monthLabel} ${yyyy} (${mm}/${dd}/${yyyy})`;
     els.dobPreview.className = 'field-hint hint-ok';
   }
 
@@ -507,29 +611,35 @@
     const m = els.mobile.value.trim();
     const cm = els.confirm_mobile.value.trim();
     if (!m && !cm) {
-      els.mobileHint.textContent = 'Must match Mobile Number (Teletalk disables copy-paste, we autofill both!).';
+      els.mobileHint.textContent = 'Must match Mobile Number.';
       els.mobileHint.className = 'field-hint';
       return;
     }
     if (m && cm && m !== cm) {
-      els.mobileHint.textContent = 'Mobile Number and Confirm Mobile Number do not match!';
+      els.mobileHint.textContent = 'Mobile numbers do not match.';
       els.mobileHint.className = 'field-hint hint-warn';
       return;
     }
     if (m && !/^01\d{9}$/.test(m)) {
-      els.mobileHint.textContent = 'BD mobile numbers are usually 11 digits starting with 01.';
+      els.mobileHint.textContent = 'Bangladesh mobile numbers are 11 digits starting with 01.';
       els.mobileHint.className = 'field-hint';
       return;
     }
-    els.mobileHint.textContent = 'Mobile numbers match cleanly.';
+    els.mobileHint.textContent = 'Numbers match.';
     els.mobileHint.className = 'field-hint hint-ok';
   }
 
   function refreshConditionalVisibility() {
+    const isBpsc = activeProfileType === Storage.PROFILE_TYPES.BPSC;
+
     for (const rule of CONDITIONAL_SELECTS) {
       const sel = document.getElementById(rule.selectId);
       const wrap = document.getElementById(rule.wrapId);
       if (!sel || !wrap) continue;
+      if ((rule.standardOnly && isBpsc) || (rule.bpscOnly && !isBpsc)) {
+        wrap.classList.add('hidden');
+        continue;
+      }
       const shouldShow = rule.check(sel.value);
       wrap.classList.toggle('hidden', !shouldShow);
     }
@@ -544,8 +654,8 @@
       if (field) field.disabled = sameChecked;
     }
 
-    // Graduation If Applicable toggle
-    const graOn = els.gra_applicable.checked;
+    // Graduation If Applicable toggle (always active in BPSC Form-5A)
+    const graOn = isBpsc ? true : els.gra_applicable.checked;
     els.graFieldsWrap.classList.toggle('section-disabled', !graOn);
     const graCard = document.getElementById('cardGraduation');
     if (graCard) graCard.classList.toggle('fieldset-disabled', !graOn);
@@ -564,13 +674,16 @@
       if (field) field.disabled = !masOn;
     }
 
-    // Job Experiences If Applicable toggle
+    // Job Experiences If Applicable toggle (Normal only)
     if (els.exp_applicable && els.expFieldsWrap) {
-      const expOn = els.exp_applicable.checked;
+      const expOn = !isBpsc && els.exp_applicable.checked;
+      const jobCardCount = els.jobExpList ? els.jobExpList.querySelectorAll('.job-exp-item').length : 0;
       els.expFieldsWrap.classList.toggle('section-disabled', !expOn);
       const expCard = document.getElementById('cardJobExperience');
       if (expCard) expCard.classList.toggle('fieldset-disabled', !expOn);
-      if (els.btnAddJobExp) els.btnAddJobExp.disabled = !expOn;
+      if (els.btnAddJobExp) {
+        els.btnAddJobExp.disabled = !expOn || jobCardCount >= Storage.MAX_JOBS_PER_PROFILE;
+      }
       for (const ctrl of els.expFieldsWrap.querySelectorAll('input, select, textarea, button')) {
         ctrl.disabled = !expOn;
       }
@@ -598,6 +711,11 @@
     document.getElementById('permanent_village').value = document.getElementById('present_village').value;
     document.getElementById('permanent_district').value = presentDist;
     updateUpazilaDropdown('permanent_district', 'permanent_upazila', presentUpazila);
+    const presOtherUpa = document.getElementById('present_upazila_other');
+    const permOtherUpa = document.getElementById('permanent_upazila_other');
+    if (presOtherUpa && permOtherUpa) {
+      permOtherUpa.value = presOtherUpa.value;
+    }
     document.getElementById('permanent_post').value = document.getElementById('present_post').value;
     document.getElementById('permanent_postcode').value = document.getElementById('present_postcode').value;
   }
@@ -607,24 +725,26 @@
     for (const p of state.profiles) {
       const opt = document.createElement('option');
       opt.value = p.id;
-      opt.textContent = p.profileName;
+      opt.textContent = Storage.formatProfileOptionLabel(p);
       if (p.id === state.activeProfileId) opt.selected = true;
       frag.appendChild(opt);
     }
     els.profileSelect.replaceChildren(frag);
 
     const active = state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
-    updateProfileStatsText(active.data);
+    updateProfileStatsText(active.data, active.profileType);
   }
 
-  function updateProfileStatsText(data) {
+  function updateProfileStatsText(data, profileType = activeProfileType) {
     if (!els.profileStats) return;
-    const count = Storage.countFilledFields(data);
+    const count = Storage.countFilledFields(data, profileType);
     els.profileStats.textContent = `${count} field${count === 1 ? '' : 's'} saved`;
   }
 
   function populateFormFromProfile(profile) {
-    const data = Storage.normalizeProfileData(profile.data);
+    const type = Storage.normalizeProfileType(profile && profile.profileType);
+    applyProfileTypeLayout(type);
+    const data = Storage.normalizeProfileData(profile.data, type);
 
     // Purge any custom options injected for previously viewed profiles
     if (els.profileForm) {
@@ -681,7 +801,8 @@
     setDirty(false);
   }
 
-  function collectFormData() {
+  function collectFormData(profileType = activeProfileType) {
+    const type = Storage.normalizeProfileType(profileType);
     const raw = {};
     for (const key of Object.keys(Storage.DEFAULT_PROFILE_DATA)) {
       if (key === 'job_experiences') continue;
@@ -698,6 +819,10 @@
       }
     }
 
+    if (type === Storage.PROFILE_TYPES.BPSC) {
+      raw.gra_applicable = true;
+    }
+
     raw.job_experiences = collectJobExperiences();
 
     if (raw.same_as_present) {
@@ -705,11 +830,12 @@
       raw.permanent_village = raw.present_village;
       raw.permanent_district = raw.present_district;
       raw.permanent_upazila = raw.present_upazila;
+      raw.permanent_upazila_other = raw.present_upazila_other;
       raw.permanent_post = raw.present_post;
       raw.permanent_postcode = raw.present_postcode;
     }
 
-    return Storage.normalizeProfileData(raw);
+    return Storage.normalizeProfileData(raw, type);
   }
 
   async function persistDraftSilently() {
@@ -722,16 +848,30 @@
     if (!active) return;
 
     const epoch = activeSaveEpoch;
-    const data = collectFormData();
+    const data = collectFormData(active.profileType);
+    isApplyingLocalWrite = true;
     try {
-      const res = await Storage.updateProfile(active.id, active.profileName, data);
+      const res = await Storage.updateProfile(active.id, active.profileName, data, active.profileType);
       if (epoch !== activeSaveEpoch) return;
       currentState = res.state;
-      updateProfileStatsText(res.profile.data);
+      updateProfileStatsText(res.profile.data, res.profile.profileType);
       setDirty(false);
     } catch (_err) {
       // Keep dirty badge visible if silent persistence fails
+    } finally {
+      isApplyingLocalWrite = false;
     }
+  }
+
+  async function flushDirtyDraft() {
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    if (isDirty) {
+      await persistDraftSilently();
+    }
+    cancelPendingAutoSave();
   }
 
   function scheduleAutoSave() {
@@ -747,22 +887,42 @@
     if (!currentState) return;
     const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
     if (!active) return;
-    const data = collectFormData();
+    const data = collectFormData(active.profileType);
 
+    isApplyingLocalWrite = true;
     try {
-      const res = await Storage.updateProfile(active.id, active.profileName, data);
+      const res = await Storage.updateProfile(active.id, active.profileName, data, active.profileType);
       currentState = res.state;
       populateFormFromProfile(res.profile);
       renderProfileSelect(currentState);
       setDirty(false);
 
       if (data.mobile && data.confirm_mobile && data.mobile !== data.confirm_mobile) {
-        showToast('Saved, but note: Mobile Number and Confirm Mobile Number do not match!', 'warn');
+        showToast('Saved. Note: mobile numbers do not match.', 'warn');
       } else {
-        showToast(`Profile "${res.profile.profileName}" saved successfully!`, 'success');
+        showToast(`Saved "${res.profile.profileName}".`, 'success');
       }
     } catch (err) {
       showToast(`Failed to save profile: ${err.message || 'Storage error'}`, 'error');
+    } finally {
+      isApplyingLocalWrite = false;
+    }
+  }
+
+  function getSelectedModalProfileType() {
+    if (!els.modalTypePicker) return Storage.PROFILE_TYPES.STANDARD;
+    const checked = els.modalTypePicker.querySelector('input[name="modalProfileType"]:checked');
+    return Storage.normalizeProfileType(checked ? checked.value : Storage.PROFILE_TYPES.STANDARD);
+  }
+
+  function setSelectedModalProfileType(type) {
+    if (!els.modalTypePicker) return;
+    const norm = Storage.normalizeProfileType(type);
+    for (const opt of els.modalTypePicker.querySelectorAll('.type-option')) {
+      const isMatch = opt.dataset.type === norm;
+      opt.classList.toggle('active', isMatch);
+      const radio = opt.querySelector('input[type="radio"]');
+      if (radio) radio.checked = isMatch;
     }
   }
 
@@ -771,15 +931,19 @@
     desc,
     defaultValue = '',
     confirmLabel = 'Confirm',
+    confirmDanger = false,
     secondaryLabel = '',
     showInput = true,
+    showTypePicker = false,
+    defaultType = Storage.PROFILE_TYPES.STANDARD,
     inputType = 'text',
     placeholder = 'Profile name...'
   }) {
     if (modalResolve) {
-      closeModal({ action: 'cancel', value: '' });
+      closeModal('cancel');
     }
     return new Promise((resolve) => {
+      lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       modalResolve = resolve;
       els.modalTitle.textContent = title;
       els.modalDesc.textContent = desc;
@@ -788,6 +952,13 @@
       els.modalInput.value = defaultValue;
       els.modalInput.classList.toggle('hidden', !showInput);
       els.btnModalConfirm.textContent = confirmLabel;
+      els.btnModalConfirm.className = confirmDanger ? 'btn btn-danger-solid' : 'btn btn-primary';
+
+      if (els.modalTypePicker) {
+        els.modalTypePicker.classList.toggle('hidden', !showTypePicker);
+        setSelectedModalProfileType(defaultType);
+      }
+      modalAutoNameTracker = showTypePicker ? defaultValue : '';
 
       if (secondaryLabel) {
         els.btnModalSecondary.textContent = secondaryLabel;
@@ -803,52 +974,73 @@
           els.modalInput.select();
         }
       } else {
-        els.btnModalConfirm.focus();
+        els.btnModalCancel.focus();
       }
     });
   }
 
   function closeModal(action = 'cancel') {
     const val = els.modalInput.value;
+    const selectedType = getSelectedModalProfileType();
     els.modalInput.value = '';
     els.modalInput.type = 'text';
     els.modalInput.classList.remove('hidden');
+    if (els.modalTypePicker) {
+      els.modalTypePicker.classList.add('hidden');
+    }
+    els.btnModalConfirm.className = 'btn btn-primary';
+    modalAutoNameTracker = '';
     els.btnModalSecondary.classList.add('hidden');
     els.modalBackdrop.classList.add('hidden');
+    const prevFocus = lastFocusedBeforeModal;
+    lastFocusedBeforeModal = null;
+    if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+      prevFocus.focus();
+    }
     if (modalResolve) {
       const fn = modalResolve;
       modalResolve = null;
       fn(
         action === 'cancel'
-          ? { action: 'cancel', value: '' }
-          : { action, value: val }
+          ? { action: 'cancel', value: '', profileType: selectedType }
+          : { action, value: val, profileType: selectedType }
       );
     }
   }
 
   async function handleNewProfile() {
-    cancelPendingAutoSave();
+    await flushDirtyDraft();
+    const nextNum = currentState.profiles.length + 1;
     const resModal = await askModal({
-      title: 'Create New Applicant Profile',
-      desc: 'Give this profile a clear name (e.g., "Friend 1", "Sister", or "Govt Job 2").',
-      defaultValue: `Profile ${currentState.profiles.length + 1}`,
-      confirmLabel: 'Create Profile'
+      title: 'New Profile',
+      desc: 'Select the form type and enter a name for this profile.',
+      defaultValue: `Profile ${nextNum}`,
+      confirmLabel: 'Create',
+      showTypePicker: true,
+      defaultType: Storage.PROFILE_TYPES.STANDARD
     });
     const name = resModal.action === 'confirm' ? resModal.value.trim() : '';
     if (!name) return;
+    const chosenType = Storage.normalizeProfileType(resModal.profileType);
+    isApplyingLocalWrite = true;
     try {
-      const res = await Storage.createProfile(name);
+      const res = await Storage.createProfile(name, null, chosenType);
       currentState = res.state;
       renderProfileSelect(currentState);
       populateFormFromProfile(res.profile);
-      showToast(`Created new profile "${res.profile.profileName}".`, 'success');
+      showToast(
+        `Created "${res.profile.profileName}" (${Storage.getProfileTypeLabel(res.profile.profileType)}).`,
+        'success'
+      );
     } catch (err) {
       showToast(err.message || 'Could not create profile.', 'error');
+    } finally {
+      isApplyingLocalWrite = false;
     }
   }
 
   async function handleRenameProfile() {
-    cancelPendingAutoSave();
+    await flushDirtyDraft();
     const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
     const resModal = await askModal({
       title: 'Rename Profile',
@@ -859,33 +1051,44 @@
     const nextName = resModal.action === 'confirm' ? resModal.value.trim() : '';
     if (!nextName || nextName === active.profileName) return;
 
-    const currentData = collectFormData();
-    const res = await Storage.updateProfile(active.id, nextName, currentData);
-    currentState = res.state;
-    renderProfileSelect(currentState);
-    showToast(`Renamed profile to "${res.profile.profileName}".`, 'success');
+    const currentData = collectFormData(active.profileType);
+    isApplyingLocalWrite = true;
+    try {
+      const res = await Storage.updateProfile(active.id, nextName, currentData, active.profileType);
+      currentState = res.state;
+      renderProfileSelect(currentState);
+      showToast(`Renamed to "${res.profile.profileName}".`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not rename profile.', 'error');
+    } finally {
+      isApplyingLocalWrite = false;
+    }
   }
 
   async function handleDuplicateProfile() {
-    cancelPendingAutoSave();
+    await flushDirtyDraft();
     const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
+    const typeLabel = Storage.getProfileTypeLabel(active.profileType);
     const resModal = await askModal({
       title: 'Duplicate Profile',
-      desc: `Create a copy of "${active.profileName}" with all its saved fields.`,
+      desc: `Create a ${typeLabel} copy of "${active.profileName}".`,
       defaultValue: `${active.profileName} (Copy)`,
       confirmLabel: 'Duplicate'
     });
     const nextName = resModal.action === 'confirm' ? resModal.value.trim() : '';
     if (!nextName) return;
 
+    isApplyingLocalWrite = true;
     try {
-      const res = await Storage.createProfile(nextName, collectFormData());
+      const res = await Storage.createProfile(nextName, collectFormData(active.profileType), active.profileType);
       currentState = res.state;
       renderProfileSelect(currentState);
       populateFormFromProfile(res.profile);
       showToast(`Duplicated as "${res.profile.profileName}".`, 'success');
     } catch (err) {
       showToast(err.message || 'Could not duplicate profile.', 'error');
+    } finally {
+      isApplyingLocalWrite = false;
     }
   }
 
@@ -893,63 +1096,57 @@
     cancelPendingAutoSave();
     const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
     const isLast = currentState.profiles.length <= 1;
-    const msg = isLast
-      ? `Clear all saved fields in "${active.profileName}"?`
-      : `Delete profile "${active.profileName}"? This cannot be undone unless you exported a JSON backup.`;
+    const modalRes = await askModal({
+      title: isLast ? 'Clear Profile' : 'Delete Profile',
+      desc: isLast
+        ? `Clear all saved fields in "${active.profileName}"?`
+        : `Delete profile "${active.profileName}"? This cannot be undone without a backup.`,
+      confirmLabel: isLast ? 'Clear' : 'Delete',
+      confirmDanger: true,
+      showInput: false
+    });
+    if (modalRes.action !== 'confirm') return;
 
-    if (!window.confirm(msg)) return;
-    const res = await Storage.deleteProfile(active.id);
-    currentState = res.state;
-    const nextActive = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
-    renderProfileSelect(currentState);
-    populateFormFromProfile(nextActive);
-    showToast(res.resetOnly ? 'Profile cleared back to blank default.' : `Deleted "${active.profileName}".`, 'warn');
+    isApplyingLocalWrite = true;
+    try {
+      const res = await Storage.deleteProfile(active.id);
+      currentState = res.state;
+      const nextActive = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
+      renderProfileSelect(currentState);
+      populateFormFromProfile(nextActive);
+      showToast(res.resetOnly ? 'Profile cleared.' : `Deleted "${active.profileName}".`, 'warn');
+    } catch (err) {
+      showToast(err.message || 'Could not delete profile.', 'error');
+    } finally {
+      isApplyingLocalWrite = false;
+    }
   }
 
   async function handleExport() {
-    cancelPendingAutoSave();
-    if (isDirty) {
-      await saveCurrentProfile();
-    }
+    await flushDirtyDraft();
 
     const modalRes = await askModal({
-      title: '📤 Export Backup (JSON)',
-      desc: 'Enter an optional password to AES-256 encrypt your sensitive NID/Passport data, or export plain JSON.',
+      title: 'Export Backup',
+      desc: 'Set a password for AES-256 encryption, or export as plain JSON.',
       defaultValue: '',
-      confirmLabel: '🔒 Export Encrypted',
-      secondaryLabel: '📄 Export Plain JSON',
+      confirmLabel: 'Encrypted JSON',
+      secondaryLabel: 'Plain JSON',
       showInput: true,
       inputType: 'password',
-      placeholder: 'Encryption password...'
+      placeholder: 'Optional encryption password'
     });
     if (modalRes.action === 'cancel') return;
 
     if (modalRes.action === 'confirm' && !modalRes.value) {
-      showToast('Enter a password to encrypt, or click "Export Plain JSON".', 'warn');
+      showToast('Enter a password to encrypt, or choose Plain JSON.', 'warn');
       return;
     }
 
     const passphrase = modalRes.action === 'confirm' ? modalRes.value : '';
     try {
       const json = await Storage.exportBackupJson(passphrase);
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const dateStr = Storage.formatLocalDateIso();
-      const suffix = passphrase ? '-encrypted' : '';
-
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `teletalk-jobs-filler-backup-${dateStr}${suffix}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showToast(
-        passphrase
-          ? 'Encrypted JSON backup exported! Keep your password safe.'
-          : 'JSON backup exported! Store this file privately.',
-        'success'
-      );
+      Storage.downloadJsonFile(json, Storage.buildBackupFilename(Boolean(passphrase)));
+      showToast(passphrase ? 'Encrypted backup exported.' : 'Backup exported.', 'success');
     } catch (err) {
       showToast(err.message || 'Export failed.', 'error');
     }
@@ -959,7 +1156,7 @@
     if (!file) return;
     cancelPendingAutoSave();
     if (file.size > Storage.MAX_BACKUP_BYTES) {
-      showToast('Backup file is too large (max 2 MB allowed).', 'error');
+      showToast('Backup file exceeds the 2 MB limit.', 'error');
       els.fileImport.value = '';
       return;
     }
@@ -968,23 +1165,23 @@
       const text = await file.text();
       const isEncrypted = Storage.isEncryptedBackupJson(text);
       const latestState = await Storage.getState();
-      const hasExisting = latestState.profiles.some((p) => Storage.hasMeaningfulData(p.data));
+      const hasExisting = latestState.profiles.some((p) => Storage.hasMeaningfulData(p.data, p.profileType));
 
       let mode = 'replace';
       let passphrase = '';
 
       if (isEncrypted || hasExisting) {
         const modalRes = await askModal({
-          title: isEncrypted ? '🔒 Encrypted Backup Detected' : '📥 Restore Profiles from Backup',
+          title: isEncrypted ? 'Encrypted Backup' : 'Restore Backup',
           desc: hasExisting
-            ? 'You already have saved profiles. Choose "Merge (Keep Existing)" or "Replace All".'
-            : 'Enter the password used when exporting this encrypted backup.',
+            ? 'Existing profiles found. Merge to keep them or Replace All to overwrite.'
+            : 'Enter the password used when exporting this backup.',
           defaultValue: '',
-          confirmLabel: hasExisting ? 'Merge (Keep Existing)' : '🔓 Decrypt & Import',
+          confirmLabel: hasExisting ? 'Merge' : 'Import',
           secondaryLabel: hasExisting ? 'Replace All' : '',
           showInput: isEncrypted,
           inputType: 'password',
-          placeholder: 'Decryption password...'
+          placeholder: 'Decryption password'
         });
 
         if (modalRes.action === 'cancel') return;
@@ -992,26 +1189,30 @@
         passphrase = modalRes.value;
       }
 
+      isApplyingLocalWrite = true;
       const res = await Storage.importBackupJson(text, mode, passphrase);
       currentState = res.state;
       const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
       renderProfileSelect(currentState);
       populateFormFromProfile(active);
       els.importBanner.classList.add('hidden');
+      const skippedNote = res.skippedCount > 0 ? ` (${res.skippedCount} skipped due to ${Storage.MAX_PROFILES}-profile limit)` : '';
       showToast(
         mode === 'append'
-          ? `Merged ${res.importedCount} profile(s) into your existing profiles!`
-          : `Imported ${res.importedCount} profile(s) from backup!`,
-        'success'
+          ? `Merged ${res.importedCount} profile(s)${skippedNote}.`
+          : `Restored ${res.importedCount} profile(s).`,
+        res.skippedCount > 0 ? 'warn' : 'success'
       );
     } catch (err) {
       showToast(err.message || 'Invalid backup JSON file.', 'error');
     } finally {
+      isApplyingLocalWrite = false;
       els.fileImport.value = '';
     }
   }
 
   function switchTab(tabKey) {
+    currentTabKey = tabKey;
     for (const btn of els.tabButtons) {
       btn.classList.toggle('active', btn.dataset.tab === tabKey);
     }
@@ -1021,36 +1222,36 @@
     }
   }
 
-  function wireEvents() {
-    // Tab switching
+  function wireProfileEvents() {
     for (const btn of els.tabButtons) {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     }
 
-    // Profile switching
     els.profileSelect.addEventListener('change', async () => {
-      cancelPendingAutoSave();
-      if (isDirty) {
-        const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId);
-        if (active) {
-          await Storage.updateProfile(active.id, active.profileName, collectFormData());
-        }
+      await flushDirtyDraft();
+      isApplyingLocalWrite = true;
+      try {
+        const next = await Storage.setActiveProfile(els.profileSelect.value);
+        currentState = await Storage.getState();
+        renderProfileSelect(currentState);
+        populateFormFromProfile(next);
+        showToast(
+          `Switched to "${next.profileName}" (${Storage.getProfileTypeLabel(next.profileType)}).`,
+          'success'
+        );
+      } catch (err) {
+        showToast(err.message || 'Could not switch profile.', 'error');
+      } finally {
+        isApplyingLocalWrite = false;
       }
-      const next = await Storage.setActiveProfile(els.profileSelect.value);
-      currentState = await Storage.getState();
-      renderProfileSelect(currentState);
-      populateFormFromProfile(next);
-      showToast(`Switched to "${next.profileName}".`, 'success');
     });
 
-    // Save actions
     els.btnSaveProfile.addEventListener('click', saveCurrentProfile);
     els.profileForm.addEventListener('submit', (e) => {
       e.preventDefault();
       saveCurrentProfile();
     });
 
-    // Ctrl+S / Cmd+S shortcut
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
@@ -1058,7 +1259,6 @@
       }
     });
 
-    // Warn on close if unsaved
     window.addEventListener('beforeunload', (e) => {
       if (isDirty) {
         e.preventDefault();
@@ -1066,13 +1266,11 @@
       }
     });
 
-    // Profile toolbar buttons
     els.btnNewProfile.addEventListener('click', handleNewProfile);
     els.btnRenameProfile.addEventListener('click', handleRenameProfile);
     els.btnDuplicateProfile.addEventListener('click', handleDuplicateProfile);
     els.btnDeleteProfile.addEventListener('click', handleDeleteProfile);
 
-    // Backup buttons
     els.btnExport.addEventListener('click', handleExport);
     els.btnImport.addEventListener('click', () => els.fileImport.click());
     els.btnBannerChooseFile.addEventListener('click', () => els.fileImport.click());
@@ -1081,8 +1279,26 @@
       const file = e.target.files && e.target.files[0];
       if (file) handleImportFile(file);
     });
+  }
 
-    // Modal handlers
+  function wireModalEvents() {
+    if (els.modalTypePicker) {
+      els.modalTypePicker.addEventListener('change', (e) => {
+        const radio = e.target;
+        if (!radio || radio.name !== 'modalProfileType') return;
+        const nextType = Storage.normalizeProfileType(radio.value);
+        setSelectedModalProfileType(nextType);
+        const curVal = els.modalInput.value.trim();
+        if (!curVal || curVal === modalAutoNameTracker) {
+          const nextNum = currentState ? currentState.profiles.length + 1 : 2;
+          const nextAuto = nextType === Storage.PROFILE_TYPES.BPSC
+            ? `BPSC Profile ${nextNum}`
+            : `Profile ${nextNum}`;
+          els.modalInput.value = nextAuto;
+          modalAutoNameTracker = nextAuto;
+        }
+      });
+    }
     els.btnModalCancel.addEventListener('click', () => closeModal('cancel'));
     els.btnModalSecondary.addEventListener('click', () => closeModal('secondary'));
     els.btnModalConfirm.addEventListener('click', () => closeModal('confirm'));
@@ -1090,15 +1306,20 @@
       if (e.key === 'Enter') {
         e.preventDefault();
         closeModal('confirm');
-      } else if (e.key === 'Escape') {
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.modalBackdrop && !els.modalBackdrop.classList.contains('hidden')) {
+        e.preventDefault();
         closeModal('cancel');
       }
     });
     els.modalBackdrop.addEventListener('click', (e) => {
       if (e.target === els.modalBackdrop) closeModal('cancel');
     });
+  }
 
-    // Dynamic field behaviors
+  function wireFormEvents() {
     els.dob.addEventListener('input', updateDobPreview);
     els.dob.addEventListener('change', updateDobPreview);
 
@@ -1115,13 +1336,15 @@
     document.getElementById('present_district').addEventListener('change', () => {
       updateUpazilaDropdown('present_district', 'present_upazila', '');
       syncPresentToPermanent();
+      refreshConditionalVisibility();
     });
 
     document.getElementById('permanent_district').addEventListener('change', () => {
       updateUpazilaDropdown('permanent_district', 'permanent_upazila', '');
+      refreshConditionalVisibility();
     });
 
-    for (const id of ['present_careof', 'present_village', 'present_upazila', 'present_post', 'present_postcode']) {
+    for (const id of ['present_careof', 'present_village', 'present_upazila', 'present_upazila_other', 'present_post', 'present_postcode']) {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('input', syncPresentToPermanent);
@@ -1144,6 +1367,10 @@
     if (els.btnAddJobExp) {
       els.btnAddJobExp.addEventListener('click', () => {
         const jobs = collectJobExperiences();
+        if (jobs.length >= Storage.MAX_JOBS_PER_PROFILE) {
+          showToast(`Maximum ${Storage.MAX_JOBS_PER_PROFILE} job experience entries allowed.`, 'warn');
+          return;
+        }
         jobs.push({ ...Storage.DEFAULT_JOB_EXPERIENCE_ITEM });
         renderJobExperiences(jobs);
         refreshConditionalVisibility();
@@ -1159,7 +1386,6 @@
       }
     }
 
-    // Track dirty state, O(1) control border styling, and debounced auto-save on any form edit
     els.profileForm.addEventListener('input', (e) => {
       syncSingleControlStyle(e.target);
       setDirty(true);
@@ -1181,6 +1407,31 @@
         persistDraftSilently();
       }
     });
+  }
+
+  function wireStorageSync() {
+    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.onChanged) {
+      return;
+    }
+    chrome.storage.onChanged.addListener(async (changes, areaName) => {
+      if (areaName !== 'local' || !changes[Storage.STORAGE_KEY]) return;
+      if (isApplyingLocalWrite || isDirty || modalResolve) return;
+      try {
+        currentState = await Storage.getState();
+        const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
+        renderProfileSelect(currentState);
+        populateFormFromProfile(active);
+      } catch (_err) {
+        // Ignore transient sync read error
+      }
+    });
+  }
+
+  function wireEvents() {
+    wireProfileEvents();
+    wireModalEvents();
+    wireFormEvents();
+    wireStorageSync();
   }
 
   async function init() {

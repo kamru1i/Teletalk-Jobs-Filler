@@ -4,6 +4,7 @@
   const els = {
     siteBadge: document.getElementById('siteBadge'),
     profileSwitcher: document.getElementById('profileSwitcher'),
+    profileTypeBadge: document.getElementById('profileTypeBadge'),
     fieldCountBadge: document.getElementById('fieldCountBadge'),
     profileSummary: document.getElementById('profileSummary'),
     statusBanner: document.getElementById('statusBanner'),
@@ -25,7 +26,9 @@
   };
 
   let currentState = null;
+  let currentTabIsBpsc = false;
   let promptResolve = null;
+  let lastFocusedBeforePrompt = null;
 
   function showStatus(message, type = 'info') {
     els.statusBanner.textContent = message;
@@ -46,6 +49,11 @@
     if (els.actionPrompt) {
       els.actionPrompt.classList.add('hidden');
     }
+    const prevFocus = lastFocusedBeforePrompt;
+    lastFocusedBeforePrompt = null;
+    if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+      prevFocus.focus();
+    }
     if (promptResolve) {
       const resolveFn = promptResolve;
       promptResolve = null;
@@ -57,7 +65,7 @@
     title,
     desc,
     showPassword = false,
-    passwordPlaceholder = 'Optional encryption password...',
+    passwordPlaceholder = 'Password',
     primaryLabel = 'Confirm',
     secondaryLabel = '',
     cancelLabel = 'Cancel'
@@ -66,6 +74,7 @@
       closeActionPrompt('cancel');
     }
     return new Promise((resolve) => {
+      lastFocusedBeforePrompt = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       promptResolve = resolve;
       els.promptTitle.textContent = title || '';
       els.promptDesc.textContent = desc || '';
@@ -79,15 +88,9 @@
       }
 
       els.btnPromptCancel.textContent = cancelLabel || 'Cancel';
-
-      if (showPassword) {
-        els.promptInput.value = '';
-        els.promptInput.placeholder = passwordPlaceholder;
-        els.promptInput.classList.remove('hidden');
-      } else {
-        els.promptInput.value = '';
-        els.promptInput.classList.add('hidden');
-      }
+      els.promptInput.value = '';
+      els.promptInput.placeholder = passwordPlaceholder;
+      els.promptInput.classList.toggle('hidden', !showPassword);
 
       els.actionPrompt.classList.remove('hidden');
       if (showPassword) {
@@ -111,6 +114,12 @@
     const parsed = parseTabUrl(url);
     if (!parsed) return false;
     return parsed.hostname === 'teletalk.com.bd' || parsed.hostname.endsWith('.teletalk.com.bd');
+  }
+
+  function isBpscUrl(url) {
+    const parsed = parseTabUrl(url);
+    if (!parsed) return false;
+    return parsed.hostname === 'bpsc.teletalk.com.bd';
   }
 
   function isRestrictedUrl(url) {
@@ -143,13 +152,18 @@
       }
 
       const parsed = parseTabUrl(tab.url);
+      currentTabIsBpsc = isBpscUrl(tab.url);
       if (isTeletalkUrl(tab.url)) {
         if (parsed && parsed.protocol === 'http:') {
-          els.siteBadge.textContent = 'Teletalk (HTTP ⚠️)';
+          els.siteBadge.textContent = 'HTTP (Unsecured)';
           els.siteBadge.className = 'site-badge badge-http';
-          els.siteBadge.title = 'Connected over unencrypted HTTP';
+          els.siteBadge.title = 'Unencrypted HTTP connection';
+        } else if (currentTabIsBpsc) {
+          els.siteBadge.textContent = 'BPSC';
+          els.siteBadge.className = 'site-badge badge-teletalk';
+          els.siteBadge.title = 'Official BPSC Teletalk portal';
         } else {
-          els.siteBadge.textContent = 'Teletalk Ready';
+          els.siteBadge.textContent = 'Teletalk';
           els.siteBadge.className = 'site-badge badge-teletalk';
           els.siteBadge.title = 'Official Teletalk domain';
         }
@@ -157,25 +171,26 @@
         els.siteBadge.textContent = 'Browser Page';
         els.siteBadge.className = 'site-badge badge-warn';
       } else {
-        els.siteBadge.textContent = 'Non-Teletalk';
+        els.siteBadge.textContent = 'External Site';
         els.siteBadge.className = 'site-badge badge-neutral';
       }
       return tab;
     } catch (_err) {
+      currentTabIsBpsc = false;
       els.siteBadge.textContent = 'Ready';
       els.siteBadge.className = 'site-badge badge-neutral';
       return null;
     }
   }
 
-  function renderProfileList(state) {
+  function renderProfileList(state, { showHint = true } = {}) {
     currentState = state;
     els.profileSwitcher.replaceChildren();
 
     for (const profile of state.profiles) {
       const opt = document.createElement('option');
       opt.value = profile.id;
-      opt.textContent = profile.profileName;
+      opt.textContent = window.TJFStorage.formatProfileOptionLabel(profile);
       if (profile.id === state.activeProfileId) {
         opt.selected = true;
       }
@@ -183,67 +198,165 @@
     }
 
     const active = state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
-    const count = window.TJFStorage.countFilledFields(active.data);
-    els.fieldCountBadge.textContent = `${count} field${count === 1 ? '' : 's'} saved`;
+    const activeType = window.TJFStorage.normalizeProfileType(active.profileType);
+    const isBpscProfile = activeType === window.TJFStorage.PROFILE_TYPES.BPSC;
 
-    els.profileSummary.replaceChildren();
-    if (!window.TJFStorage.hasMeaningfulData(active.data)) {
-      const span = document.createElement('span');
-      span.className = 'summary-muted';
-      span.textContent = 'No applicant details saved yet. Click "Edit / Manage Saved Data" below.';
-      els.profileSummary.appendChild(span);
-      return;
+    if (els.profileTypeBadge) {
+      els.profileTypeBadge.textContent = window.TJFStorage.getProfileTypeLabel(activeType);
+      els.profileTypeBadge.className = isBpscProfile ? 'type-pill type-bpsc' : 'type-pill type-standard';
     }
 
-    const nameEl = document.createElement('div');
-    nameEl.className = 'summary-name';
-    nameEl.textContent = active.data.name || '(Name not set)';
+    const count = window.TJFStorage.countFilledFields(active.data, activeType);
+    els.fieldCountBadge.textContent = `${count} field${count === 1 ? '' : 's'}`;
 
-    const metaParts = [];
-    if (active.data.mobile) metaParts.push(active.data.mobile);
-    if (active.data.present_district) metaParts.push(active.data.present_district);
-    if (active.data.ssc_year) metaParts.push(`SSC ${active.data.ssc_year}`);
-    if (active.data.exp_applicable) metaParts.push('Job Exp ✓');
-    if (active.data.other_computer_proficiency === 'Yes') metaParts.push('Computer: Yes');
+    els.profileSummary.replaceChildren();
+    if (!window.TJFStorage.hasMeaningfulData(active.data, activeType)) {
+      const span = document.createElement('span');
+      span.className = 'summary-muted';
+      span.textContent = 'Profile is empty. Open Manage Profiles to add details.';
+      els.profileSummary.appendChild(span);
+    } else {
+      const nameEl = document.createElement('div');
+      nameEl.className = 'summary-name';
+      nameEl.textContent = active.data.name || 'Unnamed applicant';
 
-    const metaEl = document.createElement('div');
-    metaEl.className = 'summary-meta';
-    metaEl.textContent = metaParts.length > 0 ? metaParts.join(' • ') : 'Click Edit to review details';
+      const metaParts = [];
+      if (active.data.mobile) metaParts.push(active.data.mobile);
+      if (active.data.present_district) metaParts.push(active.data.present_district);
+      if (isBpscProfile) {
+        if (active.data.exam_centre) metaParts.push(`Centre: ${active.data.exam_centre}`);
+        if (active.data.gra_exam) metaParts.push(active.data.gra_exam);
+      } else {
+        if (active.data.ssc_year) metaParts.push(`SSC ${active.data.ssc_year}`);
+        if (active.data.exp_applicable) metaParts.push('Job Exp');
+        if (active.data.other_computer_proficiency === 'Yes') metaParts.push('Computer: Yes');
+      }
 
-    els.profileSummary.appendChild(nameEl);
-    els.profileSummary.appendChild(metaEl);
+      const metaEl = document.createElement('div');
+      metaEl.className = 'summary-meta';
+      metaEl.textContent = metaParts.length > 0 ? metaParts.join(' / ') : 'Open Manage Profiles to review details';
+
+      els.profileSummary.appendChild(nameEl);
+      els.profileSummary.appendChild(metaEl);
+    }
+
+    if (showHint && currentTabIsBpsc && !isBpscProfile) {
+      showStatus('This tab is BPSC. Switch to a [BPSC] profile for BPSC-specific fields.', 'info');
+    }
   }
 
   async function sendAutofillMessage(tabId, profile) {
     return chrome.tabs.sendMessage(tabId, {
       action: 'TJF_AUTOFILL',
       profile: profile.data,
-      profileName: profile.profileName
+      profileName: profile.profileName,
+      profileType: profile.profileType
     });
+  }
+
+  async function injectAndRunFiller(tabId, profile) {
+    const expectedVersion =
+      chrome.runtime && typeof chrome.runtime.getManifest === 'function'
+        ? chrome.runtime.getManifest().version
+        : '1.3.1';
+
+    let response = null;
+    let invokedViaExecuteScript = false;
+
+    try {
+      const verCheck = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: (ver) => Boolean(window.__TJF_ENGINE__ && window.__TJF_ENGINE__.version === ver),
+        args: [expectedVersion]
+      });
+      const isCurrentLoaded = Boolean(verCheck && verCheck[0] && verCheck[0].result);
+      if (!isCurrentLoaded) {
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          files: ['filler.js']
+        });
+      }
+
+      const execResults = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: (profileData, profileName, profileType) => {
+          if (window.__TJF_ENGINE__ && typeof window.__TJF_ENGINE__.autofillForm === 'function') {
+            return window.__TJF_ENGINE__.autofillForm(profileData, profileName, profileType);
+          }
+          return null;
+        },
+        args: [profile.data, profile.profileName, profile.profileType]
+      });
+      response = execResults && execResults[0] ? execResults[0].result : null;
+      if (response !== null && response !== undefined) {
+        invokedViaExecuteScript = true;
+      }
+    } catch (execErr) {
+      if (invokedViaExecuteScript) {
+        throw execErr;
+      }
+    }
+
+    if (!invokedViaExecuteScript) {
+      response = await sendAutofillMessage(tabId, profile);
+    }
+    return response;
+  }
+
+  function renderAutofillResult(response, profileName, isHttp) {
+    const httpNote = isHttp ? ' (unsecured HTTP page)' : '';
+
+    if (response && response.ok) {
+      const filled = response.filledCount || 0;
+      const warnings = response.warningCount || 0;
+      if (filled === 0) {
+        showStatus('No matching application fields found on this page.', 'warn');
+        return;
+      }
+      if (response.missingJobProfileData) {
+        showStatus(
+          `Filled ${filled} fields. Job Experiences is enabled on the form, but "${profileName}" has no saved job history.${httpNote}`,
+          'warn'
+        );
+        return;
+      }
+      const reviewNote = warnings > 0
+        ? ` ${warnings} field(s) need review.`
+        : ' Review entries and enter the verification code.';
+      showStatus(`Filled ${filled} fields (${profileName}).${reviewNote}${httpNote}`, 'success');
+      return;
+    }
+
+    if (response && response.busy) {
+      showStatus('Autofill is already running on this tab.', 'info');
+      return;
+    }
+
+    showStatus((response && response.error) || 'Could not autofill this page.', 'warn');
   }
 
   async function handleAutofill() {
     hideStatus();
     if (window.TJFStorage && typeof window.TJFStorage.getState === 'function') {
       currentState = await window.TJFStorage.getState();
-      renderProfileList(currentState);
+      renderProfileList(currentState, { showHint: false });
     }
     if (!currentState) return;
 
     const active = currentState.profiles.find((p) => p.id === currentState.activeProfileId) || currentState.profiles[0];
-    if (!window.TJFStorage.hasMeaningfulData(active.data)) {
-      showStatus('This profile has no saved data yet. Click "Edit / Manage Saved Data" to enter your info first.', 'warn');
+    if (!window.TJFStorage.hasMeaningfulData(active.data, active.profileType)) {
+      showStatus('This profile has no saved data. Open Manage Profiles to enter your details.', 'warn');
       return;
     }
 
     const tab = await detectActiveTab();
     if (!tab || !tab.id) {
-      showStatus('Could not detect the active browser tab.', 'error');
+      showStatus('Could not detect the active tab.', 'error');
       return;
     }
 
     if (isRestrictedUrl(tab.url)) {
-      showStatus('Please open a Teletalk job application page (*.teletalk.com.bd) before clicking Auto Fill.', 'warn');
+      showStatus('Open a Teletalk application page (*.teletalk.com.bd) before autofilling.', 'warn');
       return;
     }
 
@@ -252,153 +365,69 @@
     if (!onTeletalk) {
       const hostLabel =
         (parsedTab && parsedTab.hostname) ||
-        (tab.url.startsWith('file://') ? 'local HTML file' : 'this external page');
+        (tab.url.startsWith('file://') ? 'local HTML file' : 'external page');
       const confirmRes = await openActionPrompt({
-        title: '⚠️ Non-Teletalk Site Detected',
-        desc: `This page (${hostLabel}) is NOT *.teletalk.com.bd. Autofilling writes your personal info (NID, DOB, Mobile, Address) to this page. Continue?`,
-        showPassword: false,
+        title: 'External Site Warning',
+        desc: `${hostLabel} is not an official *.teletalk.com.bd portal. Autofilling will enter personal details (NID, DOB, mobile, address) into this page.`,
         primaryLabel: 'Fill Anyway',
         cancelLabel: 'Cancel'
       });
       if (confirmRes.choice !== 'primary') {
-        showStatus('Autofill cancelled — open a *.teletalk.com.bd application page to fill safely.', 'info');
+        showStatus('Autofill cancelled.', 'info');
         return;
       }
     }
 
+    const labelEl = els.btnAutofill.querySelector('.btn-label');
     els.btnAutofill.disabled = true;
-    els.btnAutofill.querySelector('span:last-child').textContent = 'Filling Form...';
+    if (labelEl) labelEl.textContent = 'Filling Form...';
 
     try {
-      const expectedVersion =
-        chrome.runtime && typeof chrome.runtime.getManifest === 'function'
-          ? chrome.runtime.getManifest().version
-          : '1.2.0';
-
-      let response = null;
-      let invokedViaExecuteScript = false;
-
-      try {
-        // Inject filler.js on demand only if missing or outdated on this tab
-        const verCheck = await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          func: (ver) => Boolean(window.__TJF_ENGINE__ && window.__TJF_ENGINE__.version === ver),
-          args: [expectedVersion]
-        });
-        const isCurrentLoaded = Boolean(verCheck && verCheck[0] && verCheck[0].result);
-        if (!isCurrentLoaded) {
-          await chrome.scripting.executeScript({
-            target: { tabId: tab.id },
-            files: ['filler.js']
-          });
-        }
-
-        const execResults = await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          func: (profileData, profileName) => {
-            if (window.__TJF_ENGINE__ && typeof window.__TJF_ENGINE__.autofillForm === 'function') {
-              return window.__TJF_ENGINE__.autofillForm(profileData, profileName);
-            }
-            return null;
-          },
-          args: [active.data, active.profileName]
-        });
-        response = execResults && execResults[0] ? execResults[0].result : null;
-        if (response !== null && response !== undefined) {
-          invokedViaExecuteScript = true;
-        }
-      } catch (_execErr) {
-        if (invokedViaExecuteScript) {
-          throw _execErr;
-        }
-      }
-
-      if (!invokedViaExecuteScript) {
-        response = await sendAutofillMessage(tab.id, active);
-      }
-
-      const httpNote = onTeletalk && parsedTab && parsedTab.protocol === 'http:'
-        ? ' ⚠️ (Unsecured HTTP connection)'
-        : '';
-
-      if (response && response.ok) {
-        const filled = response.filledCount || 0;
-        const warnings = response.warningCount || 0;
-        const missingJob = Boolean(response.missingJobProfileData);
-        if (filled === 0) {
-          showStatus('No matching application fields were found on this page. Make sure the application form is open.', 'warn');
-        } else if (missingJob) {
-          showStatus(
-            `Autofilled ${filled} fields, but Job Experiences "If Applicable" is checked with no job data in "${active.profileName}". Open Edit / Manage Saved Data to add it.${httpNote}`,
-            'warn'
-          );
-        } else {
-          const reviewNote = warnings > 0 ? ` • ${warnings} field(s) highlighted in yellow to review.` : '. Please review & enter Captcha.';
-          showStatus(`Autofilled ${filled} fields using "${active.profileName}"${reviewNote}${httpNote}`, 'success');
-        }
-      } else if (response && response.busy) {
-        showStatus('Autofill is already running on this tab — please wait a moment.', 'info');
-      } else {
-        showStatus((response && response.error) || 'Could not autofill this page. Open the Teletalk application form first.', 'warn');
-      }
+      const response = await injectAndRunFiller(tab.id, active);
+      const isHttp = Boolean(onTeletalk && parsedTab && parsedTab.protocol === 'http:');
+      renderAutofillResult(response, active.profileName, isHttp);
     } catch (err) {
       const msg = err && err.message ? err.message : '';
       if (tab.url && tab.url.startsWith('file://')) {
-        showStatus('To test on local HTML files, enable "Allow access to file URLs" in chrome://extensions details.', 'warn');
+        showStatus('Enable "Allow access to file URLs" in extension settings to test local HTML files.', 'warn');
       } else {
-        showStatus(`Could not connect to page (${msg || 'reload the Teletalk tab and try again'}).`, 'error');
+        showStatus(`Could not connect to page (${msg || 'reload the tab and try again'}).`, 'error');
       }
     } finally {
       els.btnAutofill.disabled = false;
-      els.btnAutofill.querySelector('span:last-child').textContent = 'Auto Fill Current Form';
+      if (labelEl) labelEl.textContent = 'Fill Current Form';
     }
   }
 
   function openOptions(extraQuery = '') {
-    const url = chrome.runtime.getURL('options.html' + extraQuery);
-    chrome.tabs.create({ url });
+    chrome.tabs.create({ url: chrome.runtime.getURL('options.html' + extraQuery) });
   }
 
   async function handleExport() {
     hideStatus();
     try {
       const promptRes = await openActionPrompt({
-        title: '📤 Export Backup (JSON)',
-        desc: 'Protect sensitive NID/Passport info with a password (AES-256 encrypted), or export plain JSON.',
+        title: 'Export Backup',
+        desc: 'Set a password for AES-256 encryption, or export as plain JSON.',
         showPassword: true,
-        passwordPlaceholder: 'Enter password to encrypt...',
-        primaryLabel: '🔒 Encrypted',
-        secondaryLabel: '📄 Plain JSON',
+        passwordPlaceholder: 'Optional encryption password',
+        primaryLabel: 'Encrypted JSON',
+        secondaryLabel: 'Plain JSON',
         cancelLabel: 'Cancel'
       });
 
       if (promptRes.choice === 'cancel') return;
       if (promptRes.choice === 'primary' && !promptRes.password) {
-        showStatus('Please type a password to encrypt, or click "Plain JSON".', 'warn');
+        showStatus('Enter a password to encrypt, or choose Plain JSON.', 'warn');
         return;
       }
 
       const passphrase = promptRes.choice === 'primary' ? promptRes.password : '';
       const jsonText = await window.TJFStorage.exportBackupJson(passphrase);
-      const blob = new Blob([jsonText], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const dateStr = window.TJFStorage.formatLocalDateIso();
-      const suffix = passphrase ? '-encrypted' : '';
+      const filename = window.TJFStorage.buildBackupFilename(Boolean(passphrase));
+      window.TJFStorage.downloadJsonFile(jsonText, filename);
 
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `teletalk-jobs-filler-backup-${dateStr}${suffix}.json`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showStatus(
-        passphrase
-          ? 'Encrypted backup JSON downloaded! Remember your password to restore.'
-          : 'Backup JSON downloaded! Keep this file private & secure.',
-        'success'
-      );
+      showStatus(passphrase ? 'Encrypted backup exported.' : 'Backup exported.', 'success');
     } catch (err) {
       showStatus(`Export failed: ${err.message}`, 'error');
     }
@@ -408,7 +437,7 @@
     if (!file) return;
     hideStatus();
     if (file.size > window.TJFStorage.MAX_BACKUP_BYTES) {
-      showStatus('Backup file is too large (max 2 MB allowed).', 'error');
+      showStatus('Backup file exceeds the 2 MB limit.', 'error');
       return;
     }
 
@@ -416,20 +445,20 @@
       const text = await file.text();
       const isEncrypted = window.TJFStorage.isEncryptedBackupJson(text);
       const latestState = await window.TJFStorage.getState();
-      const hasExisting = latestState.profiles.some((p) => window.TJFStorage.hasMeaningfulData(p.data));
+      const hasExisting = latestState.profiles.some((p) => window.TJFStorage.hasMeaningfulData(p.data, p.profileType));
 
       let mode = 'replace';
       let passphrase = '';
 
       if (isEncrypted || hasExisting) {
         const promptRes = await openActionPrompt({
-          title: isEncrypted ? '🔒 Encrypted Backup Detected' : '📥 Confirm Backup Restore',
+          title: isEncrypted ? 'Encrypted Backup' : 'Restore Backup',
           desc: hasExisting
-            ? 'You already have saved profiles. Choose "Merge" to keep them or "Replace All" to overwrite.'
-            : 'Enter the password used when exporting this encrypted backup.',
+            ? 'Existing profiles found. Merge to keep them or Replace All to overwrite.'
+            : 'Enter the password used when exporting this backup.',
           showPassword: isEncrypted,
-          passwordPlaceholder: 'Decryption password...',
-          primaryLabel: hasExisting ? 'Merge (Keep)' : '🔓 Import',
+          passwordPlaceholder: 'Decryption password',
+          primaryLabel: hasExisting ? 'Merge' : 'Import',
           secondaryLabel: hasExisting ? 'Replace All' : '',
           cancelLabel: 'Cancel'
         });
@@ -440,13 +469,14 @@
       }
 
       const result = await window.TJFStorage.importBackupJson(text, mode, passphrase);
-      renderProfileList(result.state);
+      renderProfileList(result.state, { showHint: false });
       els.importDrawer.classList.add('hidden');
+      const skippedNote = result.skippedCount > 0 ? ` (${result.skippedCount} skipped at profile limit)` : '';
       showStatus(
         mode === 'append'
-          ? `Merged ${result.importedCount} profile(s) into your existing profiles!`
-          : `Successfully restored ${result.importedCount} profile(s) from backup!`,
-        'success'
+          ? `Merged ${result.importedCount} profile(s)${skippedNote}.`
+          : `Restored ${result.importedCount} profile(s).`,
+        result.skippedCount > 0 ? 'warn' : 'success'
       );
     } catch (err) {
       showStatus(err.message || 'Failed to import backup file.', 'error');
@@ -461,17 +491,20 @@
       if (e.key === 'Enter') {
         e.preventDefault();
         closeActionPrompt('primary');
-      } else if (e.key === 'Escape') {
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.actionPrompt && !els.actionPrompt.classList.contains('hidden')) {
         e.preventDefault();
         closeActionPrompt('cancel');
       }
     });
+
     els.profileSwitcher.addEventListener('change', async () => {
       hideStatus();
       try {
         await window.TJFStorage.setActiveProfile(els.profileSwitcher.value);
-        const state = await window.TJFStorage.getState();
-        renderProfileList(state);
+        renderProfileList(await window.TJFStorage.getState());
       } catch (err) {
         showStatus(`Could not switch profile: ${err.message}`, 'error');
       }
@@ -480,46 +513,47 @@
     els.btnAutofill.addEventListener('click', handleAutofill);
     els.btnOpenOptions.addEventListener('click', () => openOptions(''));
     els.btnExport.addEventListener('click', handleExport);
-
-    els.btnImport.addEventListener('click', () => {
-      els.importDrawer.classList.toggle('hidden');
-    });
-
-    els.btnCloseImport.addEventListener('click', () => {
-      els.importDrawer.classList.add('hidden');
-    });
-
-    els.btnBrowseInTab.addEventListener('click', () => {
-      openOptions('?action=import');
-    });
+    els.btnImport.addEventListener('click', () => els.importDrawer.classList.toggle('hidden'));
+    els.btnCloseImport.addEventListener('click', () => els.importDrawer.classList.add('hidden'));
+    els.btnBrowseInTab.addEventListener('click', () => openOptions('?action=import'));
 
     els.dropZone.addEventListener('dragover', (e) => {
       e.preventDefault();
       els.dropZone.classList.add('drag-over');
     });
-
-    els.dropZone.addEventListener('dragleave', () => {
-      els.dropZone.classList.remove('drag-over');
+    els.dropZone.addEventListener('dragleave', () => els.dropZone.classList.remove('drag-over'));
+    els.dropZone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openOptions('?action=import');
+      }
     });
-
     els.dropZone.addEventListener('drop', async (e) => {
       e.preventDefault();
       els.dropZone.classList.remove('drag-over');
       const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) {
-        await processImportedFile(file);
-      }
+      if (file) await processImportedFile(file);
     });
+
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener(async (changes, areaName) => {
+        if (areaName !== 'local' || !changes[window.TJFStorage.STORAGE_KEY]) return;
+        try {
+          renderProfileList(await window.TJFStorage.getState(), { showHint: false });
+        } catch (_err) {
+          // Ignore transient sync read error
+        }
+      });
+    }
   }
 
   async function init() {
     wireEvents();
     await detectActiveTab();
     try {
-      const state = await window.TJFStorage.getState();
-      renderProfileList(state);
+      renderProfileList(await window.TJFStorage.getState());
     } catch (err) {
-      showStatus(`Failed to load saved profiles: ${err.message}`, 'error');
+      showStatus(`Failed to load profiles: ${err.message}`, 'error');
     }
   }
 
